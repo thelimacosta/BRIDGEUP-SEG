@@ -1,53 +1,80 @@
 # BRIDGEUP-SEG
-
-Pipeline de ingestao, deduplicacao, consolidacao SQLite e analise de eventos de seguranca integrado entre **SecOps-LAB** (`SecOps-LAB\`) -> **BRIDGEUP** (`bridge-up\`) -> **THREAT-LEDGER** (`THREAT-LEDGER\`)
-
-## Arquitetura e componentes
-
-* **`bridge-up\ingest_event.py`**: normaliza e enfileira eventos manuais ou importados de arquivos JSON (`--input-json`) em `reports\events_queue.jsonl`, ignorando duplicatas na fila.
-* **`bridge-up\sync_to_db.py`**: sincroniza `reports\events_queue.jsonl` com a tabela `secops_events` em `THREAT-LEDGER\data\cyber.db` de forma idempotente (evitando insercoes duplicadas).
-* **`bridge-up\run_pipeline.ps1`**: orquestra o fluxo completo usando o interpretador Python em `THREAT-LEDGER\.venv\Scripts\python.exe` e a chave opcional `-IncludeCategory`.
-* **`THREAT-LEDGER\query_events.py`**: consulta eventos filtrados (`--source`, `--severity`, `--category`, `--keyword`, `--limit`), exibe resumo (`--summary`) e exporta em `text`, `csv` ou `json` (`--format`, `--output`).
-* **`THREAT-LEDGER\analyze_events.py`**: gera relatorios tabulares (severidade, origem, categoria e achados `CRITICAL`/`HIGH`) e graficos PNG em `reports\` (`events_by_severity.png`, `events_by_source.png` e, com `--by-category`, `events_by_category.png`).
-* **`SecOps-LAB\`**: modulo de laboratorio e simulacao independente (com `README.md` e `run_lab.ps1`) adaptado ao pipeline atual, reaproveitando `bridge-up\` e `THREAT-LEDGER\` sem duplicar artefatos locais.
-
-## Importacao JSON e deduplicacao
-
-O pipeline e projetado para ser **idempotente**: reexecutar o mesmo arquivo JSON ou a mesma fila nao duplica registros na fila (`reports\events_queue.jsonl`) nem na tabela `secops_events` (`THREAT-LEDGER\data\cyber.db`).
-
-* **Fila (`reports\events_queue.jsonl`)**: novos eventos validos sao anexados apenas quando ainda nao constam na fila; eventos ja presentes sao contabilizados como duplicados ignorados.
-* **Banco SQLite (`THREAT-LEDGER\data\cyber.db`)**: a sincronizacao verifica duplicidade antes de inserir na tabela `secops_events`, preservando o total real de eventos e registrando quantos itens foram inseridos ou ignorados.
-
-## Como executar o pipeline (`run_pipeline.ps1`)
-
-Execute os comandos a partir da raiz do repositorio (`SecOps-LAB`) no PowerShell:
-
-```powershell
-# Importar JSON de scanner e rodar analise + graficos padrao (severidade e origem)
-.\bridge-up\run_pipeline.ps1 -Source semgrep -InputJson "reports\semgrep.json"
-
-# Rodar o pipeline incluindo o grafico por categoria (events_by_category.png)
-.\bridge-up\run_pipeline.ps1 -Source semgrep -InputJson "reports\semgrep.json" -IncludeCategory
-
-# Registrar um evento manual e sincronizar com o banco
-.\bridge-up\run_pipeline.ps1 -Source sim -Category anomaly -Severity HIGH -Title "Teste de fluxo" -Details "Detalhe do evento"
+ 
+Junta alertas de segurança de várias ferramentas num só lugar, tira duplicados e ajuda você a ver o que resolver primeiro.
+ 
+## Por que usar e quando ele age
+ 
+Em projetos reais, cada ferramenta de segurança gera alertas de um jeito diferente e em momentos diferentes. O **BRIDGEUP-SEG** funciona como a recepção e o arquivo organizado do seu projeto:
+ 
+- **Quando você termina um teste, scan ou simulação:** ele recebe os alertas (de arquivo JSON ou digitados na hora) e coloca numa fila local sem repetir o que já entrou.
+- **Quando você quer saber o que é mais grave agora:** ele junta tudo num banco local (`cyber.db`) e permite filtrar só o que é `CRITICAL` ou `HIGH`, ou exportar uma lista para CSV/JSON.
+- **Quando você quer enxergar o cenário geral:** ele resume os totais por gravidade, origem e categoria, e gera imagens de gráficos para acompanhar a evolução.
+ 
+**Por que não duplica alertas?** Se você importar o mesmo arquivo JSON ou rodar a sincronização de novo, o programa reconhece que o evento já existe e ignora a repetição. Assim o total continua fiel.
+ 
+## Como usar no CMD
+ 
+Abra o **Prompt de Comando (`cmd.exe`)** na pasta principal do projeto (`SecOps-LAB`).
+ 
+### 1. Colocar alertas na fila e salvar no banco
+ 
+Use quando chegar um arquivo de resultado de ferramenta ou quando você quiser registrar um aviso rápido na mão:
+ 
+```cmd
+:: Importar um arquivo JSON de alertas (ex.: semgrep)
+"THREAT-LEDGER\.venv\Scripts\python.exe" "bridge-up\ingest_event.py" --source semgrep --input-json "reports\semgrep.json"
+ 
+:: Registrar um alerta manual direto pelo CMD
+"THREAT-LEDGER\.venv\Scripts\python.exe" "bridge-up\ingest_event.py" --source sim --category anomaly --severity HIGH --title "Teste de fluxo" --details "Detalhe do evento"
+ 
+:: Passar os alertas da fila para o banco SQLite (sem duplicar)
+"THREAT-LEDGER\.venv\Scripts\python.exe" "bridge-up\sync_to_db.py"
 ```
-
-## Consultas, exportacao e analises
-
-```powershell
-# Resumo geral no banco
-& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\query_events.py" --summary
-
-# Exportar eventos filtrados para CSV ou JSON
-& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\query_events.py" --severity MEDIUM --format csv --output "reports\medium_events.csv"
-& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\query_events.py" --format json --output "reports\events_export.json"
-
-# Relatorio tabular e graficos via analyze_events.py
-& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\analyze_events.py" --no-charts
-& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\analyze_events.py" --by-category
+ 
+### 2. Ver o resumo e filtrar o que importa
+ 
+Use quando quiser uma resposta rápida do que há no banco ou quiser separar uma lista para corrigir:
+ 
+```cmd
+:: Ver resumo geral (totais por gravidade e origem)
+"THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\query_events.py" --summary
+ 
+:: Ver apenas alertas CRITICAL
+"THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\query_events.py" --severity CRITICAL
+ 
+:: Exportar alertas MEDIUM para CSV
+"THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\query_events.py" --severity MEDIUM --format csv --output "reports\medium_events.csv"
+ 
+:: Exportar todos os eventos para JSON
+"THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\query_events.py" --format json --output "reports\events_export.json"
 ```
-
-## Artefatos locais e `.gitignore`
-
-Bancos SQLite (`.db`), filas locais (`reports\events_queue.jsonl`), exportacoes (`*.json`, `*.csv`) e graficos gerados (`reports\*.png`) sao artefatos locais e devem permanecer ignorados pelo Git conforme o `.gitignore` do repositorio.
+ 
+### 3. Gerar análise e gráficos
+ 
+Use quando quiser ver os percentuais, os principais alertas críticos/altos e gerar gráficos na pasta `reports\`:
+ 
+```cmd
+:: Ver relatório em texto no CMD (sem criar imagens)
+"THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\analyze_events.py" --no-charts
+ 
+:: Gerar gráficos padrão (gravidade e origem)
+"THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\analyze_events.py"
+ 
+:: Gerar também o gráfico por categoria
+"THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\analyze_events.py" --by-category
+```
+ 
+## O que cada peça faz
+ 
+| Onde fica | O que faz na prática |
+| :--- | :--- |
+| `bridge-up\ingest_event.py` | Recebe alertas de JSON ou da linha de comando e coloca na fila (`reports\events_queue.jsonl`) sem repetir. |
+| `bridge-up\sync_to_db.py` | Pega o que está na fila e grava no banco (`THREAT-LEDGER\data\cyber.db`) sem criar duplicatas. |
+| `THREAT-LEDGER\query_events.py` | Mostra o resumo, filtra por gravidade/origem/categoria/palavra e salva em CSV ou JSON. |
+| `THREAT-LEDGER\analyze_events.py` | Mostra os maiores riscos (`CRITICAL` e `HIGH`) e cria os gráficos PNG em `reports\`. |
+| `SecOps-LAB\` | Espaço de testes e simulações do laboratório, reaproveitando a mesma estrutura sem duplicar dados. |
+ 
+## Arquivos gerados na sua máquina
+ 
+Arquivos como banco de dados (`.db`), fila (`reports\events_queue.jsonl`), planilhas/arquivos exportados (`.csv`, `.json`) e gráficos (`reports\*.png`) ficam na sua pasta local e são ignorados pelo Git (`.gitignore`), para não sujar o repositório com arquivos temporários ou de resultado.
+ 
