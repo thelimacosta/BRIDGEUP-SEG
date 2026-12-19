@@ -24,3 +24,5 @@ THREAT-LEDGER/data/*.db-shm
 Thumbs.db
 *.tmp
 *.bak
+# Exportacoes CSV locais
+reports/*.csv
