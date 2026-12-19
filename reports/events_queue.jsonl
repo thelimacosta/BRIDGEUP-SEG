@@ -6,3 +6,4 @@
 {"timestamp": "2026-12-19T15:25:04.065470+00:00", "source": "semgrep", "category": "auth", "severity": "HIGH", "title": "Validacao de token ausente em rota sensivel", "details": "Achado estatico do Semgrep em endpoint de redefinicao de senha"}
 {"timestamp": "2026-12-19T15:25:07.272607+00:00", "source": "trivy", "category": "vuln", "severity": "CRITICAL", "title": "Pacote vulneravel em imagem base do container", "details": "Varredura Trivy detectou vulnerabilidade critica em dependencia de sistema"}
 {"timestamp": "2026-12-19T15:53:02.842074+00:00", "source": "semgrep", "category": "sast", "severity": "HIGH", "title": "python.lang.security.audit.exec-used (app/runner.py:42)", "details": "Uso de exec() detectado na aplicacao."}
+{"timestamp": "2026-12-19T15:55:21.953482+00:00", "source": "zap", "category": "headers", "severity": "MEDIUM", "title": "Header Server ausente", "details": "Rota /api/health"}
