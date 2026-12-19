@@ -19,7 +19,7 @@ def sync_events():
             if line:
                 item = json.loads(line)
                 rows.append((
-                    item.get("timestamp", ""),
+                    str(item.get("timestamp", "")).strip(),
                     str(item.get("source", "")).strip().lower(),
                     str(item.get("category", "")).strip().lower(),
                     str(item.get("severity", "")).strip().upper(),
@@ -41,14 +41,25 @@ def sync_events():
             details TEXT
         )
     """)
-    cur.execute("DELETE FROM secops_events")
+    cur.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_secops_events_unique
+        ON secops_events (timestamp, source, category, severity, title)
+    """)
+    before_count = cur.execute("SELECT COUNT(*) FROM secops_events").fetchone()[0]
     cur.executemany("""
-        INSERT INTO secops_events (timestamp, source, category, severity, title, details)
+        INSERT OR IGNORE INTO secops_events (timestamp, source, category, severity, title, details)
         VALUES (?, ?, ?, ?, ?, ?)
     """, rows)
     conn.commit()
+    after_count = cur.execute("SELECT COUNT(*) FROM secops_events").fetchone()[0]
     conn.close()
-    print(f"Sincronizados {len(rows)} eventos para {DB_FILE} (tabela: secops_events)")
+
+    inserted = after_count - before_count
+    ignored = len(rows) - inserted
+    print(
+        f"Sincronizacao concluida em {DB_FILE}: "
+        f"{inserted} novos inseridos, {ignored} ignorados/duplicados (total na tabela: {after_count})."
+    )
 
 
 if __name__ == "__main__":
