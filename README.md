@@ -9,6 +9,7 @@ Pipeline de ingestao, deduplicacao, consolidacao SQLite e analise de eventos de 
 * **`bridge-up\run_pipeline.ps1`**: orquestra o fluxo completo usando o interpretador Python em `THREAT-LEDGER\.venv\Scripts\python.exe` e a chave opcional `-IncludeCategory`.
 * **`THREAT-LEDGER\query_events.py`**: consulta eventos filtrados (`--source`, `--severity`, `--category`, `--keyword`, `--limit`), exibe resumo (`--summary`) e exporta em `text`, `csv` ou `json` (`--format`, `--output`).
 * **`THREAT-LEDGER\analyze_events.py`**: gera relatorios tabulares (severidade, origem, categoria e achados `CRITICAL`/`HIGH`) e graficos PNG em `reports\` (`events_by_severity.png`, `events_by_source.png` e, com `--by-category`, `events_by_category.png`).
+* **`SecOps-LAB\`**: modulo de laboratorio e simulacao independente (com `README.md` e `run_lab.ps1`) adaptado ao pipeline atual, reaproveitando `bridge-up\` e `THREAT-LEDGER\` sem duplicar artefatos locais.
 
 ## Importacao JSON e deduplicacao
 
