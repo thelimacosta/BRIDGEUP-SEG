@@ -1,6 +1,6 @@
 # BRIDGEUP-SEG
 
-Pipeline de ingestao, deduplicacao, consolidacao SQLite e analise de eventos de seguranca integrado entre **BRIDGEUP** (`bridge-up\`) e **THREAT-LEDGER** (`THREAT-LEDGER\`).
+Pipeline de ingestao, deduplicacao, consolidacao SQLite e analise de eventos de seguranca integrado entre **SecOps-LAB** (`SecOps-LAB\`) -> **BRIDGEUP** (`bridge-up\`) -> **THREAT-LEDGER** (`THREAT-LEDGER\`)
 
 ## Arquitetura e componentes
 
