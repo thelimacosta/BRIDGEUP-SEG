@@ -31,24 +31,77 @@ def normalize_severity(raw_severity: str) -> str:
     return "MEDIUM"
 
 
+def build_event_key(
+    source: str,
+    category: str,
+    severity: str,
+    title: str,
+    details: str = "",
+) -> tuple[str, str, str, str, str]:
+    return (
+        str(source).strip().lower(),
+        str(category).strip().lower(),
+        normalize_severity(severity),
+        str(title).strip(),
+        str(details).strip(),
+    )
+
+
+def load_existing_queue_keys(queue_file: Path) -> set[tuple[str, str, str, str, str]]:
+    keys: set[tuple[str, str, str, str, str]] = set()
+    if not queue_file.exists():
+        return keys
+    with queue_file.open("r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            item = json.loads(line)
+            keys.add(
+                build_event_key(
+                    source=item.get("source", ""),
+                    category=item.get("category", ""),
+                    severity=item.get("severity", ""),
+                    title=item.get("title", ""),
+                    details=item.get("details", ""),
+                )
+            )
+    return keys
+
+
 def record_event(
     source: str,
     category: str,
     severity: str,
     title: str,
     details: str = "",
-) -> dict:
+    seen_keys: set[tuple[str, str, str, str, str]] | None = None,
+) -> dict | None:
+    norm_source = str(source).strip().lower()
+    norm_category = str(category).strip().lower()
+    norm_severity = normalize_severity(severity)
+    norm_title = str(title).strip()
+    norm_details = str(details).strip()
+
+    key = (norm_source, norm_category, norm_severity, norm_title, norm_details)
+    if seen_keys is None:
+        seen_keys = load_existing_queue_keys(OUT_FILE)
+
+    if key in seen_keys:
+        return None
+
     event = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "source": str(source).strip().lower(),
-        "category": str(category).strip().lower(),
-        "severity": normalize_severity(severity),
-        "title": str(title).strip(),
-        "details": str(details).strip(),
+        "source": norm_source,
+        "category": norm_category,
+        "severity": norm_severity,
+        "title": norm_title,
+        "details": norm_details,
     }
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     with OUT_FILE.open("a", encoding="utf-8") as f:
         f.write(json.dumps(event, ensure_ascii=False) + "\n")
+    seen_keys.add(key)
     return event
 
 
@@ -126,7 +179,7 @@ def parse_zap(data: dict, default_category: str) -> list[dict]:
     return events
 
 
-def ingest_from_json(json_path: Path, source: str, default_category: str) -> list[dict]:
+def ingest_from_json(json_path: Path, source: str, default_category: str) -> tuple[int, int]:
     if not json_path.exists():
         raise FileNotFoundError(f"Arquivo JSON nao encontrado: {json_path}")
 
@@ -143,18 +196,23 @@ def ingest_from_json(json_path: Path, source: str, default_category: str) -> lis
     else:
         raise ValueError(f"Fonte '{source}' nao suportada para leitura JSON. Use: semgrep, trivy ou zap.")
 
-    recorded = []
+    seen_keys = load_existing_queue_keys(OUT_FILE)
+    added = 0
+    skipped = 0
     for item in parsed:
-        recorded.append(
-            record_event(
-                source=item["source"],
-                category=item["category"],
-                severity=item["severity"],
-                title=item["title"],
-                details=item["details"],
-            )
+        created = record_event(
+            source=item["source"],
+            category=item["category"],
+            severity=item["severity"],
+            title=item["title"],
+            details=item["details"],
+            seen_keys=seen_keys,
         )
-    return recorded
+        if created is not None:
+            added += 1
+        else:
+            skipped += 1
+    return added, skipped
 
 
 def parse_args():
@@ -179,12 +237,15 @@ def parse_args():
 if __name__ == "__main__":
     args = parse_args()
     if args.input_json:
-        imported = ingest_from_json(
+        added, skipped = ingest_from_json(
             json_path=Path(args.input_json),
             source=args.source,
             default_category=args.category,
         )
-        print(f"Importados {len(imported)} eventos de '{args.source}' para {OUT_FILE}")
+        print(
+            f"Importacao de '{args.source}' concluida em {OUT_FILE}: "
+            f"{added} novos na fila, {skipped} duplicados ignorados."
+        )
     else:
         category = args.category or "headers"
         sample = record_event(
@@ -194,4 +255,7 @@ if __name__ == "__main__":
             title=args.title,
             details=args.details,
         )
-        print("Evento registrado:", sample)
+        if sample is not None:
+            print("Evento registrado:", sample)
+        else:
+            print("Evento duplicado ignorado; fila ja contem registro equivalente.")
