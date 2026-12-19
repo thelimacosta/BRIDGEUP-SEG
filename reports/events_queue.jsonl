@@ -1,3 +1,4 @@
 {"timestamp": "2026-12-19T14:33:09.267673+00:00", "source": "zap", "category": "headers", "severity": "MEDIUM", "title": "Header Server presente em resposta 404", "details": "Observado em rota nao mapeada durante teste de intrusao/scan"}
 {"timestamp": "2026-12-19T14:38:11.067904+00:00", "source": "zap", "category": "headers", "severity": "MEDIUM", "title": "Header Server presente em resposta 404", "details": "Observado em rota nao mapeada durante teste de intrusao/scan"}
 {"timestamp": "2026-12-19T14:42:06.738257+00:00", "source": "semgrep", "category": "auth", "severity": "HIGH", "title": "Token JWT sem expiracao", "details": "Encontrado em rota de login"}
+{"timestamp": "2026-12-19T15:05:28.914488+00:00", "source": "sim", "category": "anomaly", "severity": "HIGH", "title": "Teste de fluxo ponta a ponta", "details": "Validacao de ingestao, sincronizacao SQLite e graficos em PT-BR"}
