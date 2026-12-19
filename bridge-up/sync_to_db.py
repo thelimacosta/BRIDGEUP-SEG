@@ -4,7 +4,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 QUEUE_FILE = BASE_DIR / "reports" / "events_queue.jsonl"
-DB_FILE = BASE_DIR / "threat-ledger" / "data" / "cyber.db"
+DB_FILE = BASE_DIR / "THREAT-LEDGER" / "data" / "cyber.db"
 
 
 def sync_events():
