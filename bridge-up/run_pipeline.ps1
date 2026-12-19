@@ -5,7 +5,8 @@ param(
     [string]$Category = "",
     [string]$Severity = "MEDIUM",
     [string]$Title = "",
-    [string]$Details = ""
+    [string]$Details = "",
+    [switch]$IncludeCategory
 )
 
 Set-StrictMode -Version Latest
@@ -14,6 +15,9 @@ $ErrorActionPreference = "Stop"
 $BridgeDir = $PSScriptRoot
 $BaseDir = Split-Path -Parent $BridgeDir
 $PythonExe = Join-Path $BaseDir "THREAT-LEDGER\.venv\Scripts\python.exe"
+$AnalyzeScript = Join-Path $BaseDir "THREAT-LEDGER\analyze_events.py"
+$DbPath = Join-Path $BaseDir "THREAT-LEDGER\data\cyber.db"
+$ReportsDir = Join-Path $BaseDir "reports"
 
 if (-not (Test-Path -LiteralPath $PythonExe)) {
     throw "Interpretador Python nao encontrado em: $PythonExe"
@@ -50,17 +54,23 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Falha na etapa de ingestao manual." }
     }
     else {
-        Write-Host "Nenhum evento ou JSON informado; prosseguindo direto para sincronizacao e graficos."
+        Write-Host "Nenhum evento ou JSON informado; prosseguindo direto para sincronizacao e analise."
     }
 
     & $PythonExe "bridge-up\sync_to_db.py"
     if ($LASTEXITCODE -ne 0) { throw "Falha na etapa sync_to_db.py." }
 
-    & $PythonExe "bridge-up\plot_events.py"
-    if ($LASTEXITCODE -ne 0) { throw "Falha na etapa plot_events.py." }
+    $analyzeArgs = @(
+        $AnalyzeScript,
+        "--db", $DbPath,
+        "--reports-dir", $ReportsDir
+    )
+    if ($IncludeCategory) {
+        $analyzeArgs += "--by-category"
+    }
 
-    & $PythonExe "bridge-up\plot_by_source.py"
-    if ($LASTEXITCODE -ne 0) { throw "Falha na etapa plot_by_source.py." }
+    & $PythonExe @analyzeArgs
+    if ($LASTEXITCODE -ne 0) { throw "Falha na etapa analyze_events.py." }
 
     Write-Host "Pipeline BRIDGEUP-SEG concluido com sucesso."
 }
