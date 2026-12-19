@@ -1,9 +1,10 @@
-import json
+﻿import json
 import sqlite3
 from pathlib import Path
 
-QUEUE_FILE = Path("reports/events_queue.jsonl")
-DB_FILE = Path("threat-ledger/data/cyber.db")
+BASE_DIR = Path(__file__).resolve().parent.parent
+QUEUE_FILE = BASE_DIR / "reports" / "events_queue.jsonl"
+DB_FILE = BASE_DIR / "threat-ledger" / "data" / "cyber.db"
 
 
 def sync_events():
@@ -19,11 +20,11 @@ def sync_events():
                 item = json.loads(line)
                 rows.append((
                     item.get("timestamp", ""),
-                    item.get("source", ""),
-                    item.get("category", ""),
-                    item.get("severity", ""),
-                    item.get("title", ""),
-                    item.get("details", ""),
+                    str(item.get("source", "")).strip().lower(),
+                    str(item.get("category", "")).strip().lower(),
+                    str(item.get("severity", "")).strip().upper(),
+                    str(item.get("title", "")).strip(),
+                    str(item.get("details", "")).strip(),
                 ))
 
     DB_FILE.parent.mkdir(parents=True, exist_ok=True)

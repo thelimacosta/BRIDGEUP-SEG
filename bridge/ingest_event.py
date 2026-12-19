@@ -1,9 +1,10 @@
-import argparse
+﻿import argparse
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-OUT_FILE = Path("reports/events_queue.jsonl")
+BASE_DIR = Path(__file__).resolve().parent.parent
+OUT_FILE = BASE_DIR / "reports" / "events_queue.jsonl"
 
 
 def record_event(
@@ -15,11 +16,11 @@ def record_event(
 ) -> dict:
     event = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "source": source,
-        "category": category,
-        "severity": severity,
-        "title": title,
-        "details": details,
+        "source": source.strip().lower(),
+        "category": category.strip().lower(),
+        "severity": severity.strip().upper(),
+        "title": title.strip(),
+        "details": details.strip(),
     }
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     with OUT_FILE.open("a", encoding="utf-8") as f:

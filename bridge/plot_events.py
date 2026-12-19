@@ -1,9 +1,10 @@
-import sqlite3
+﻿import sqlite3
 from pathlib import Path
 import matplotlib.pyplot as plt
 
-DB_FILE = Path("threat-ledger/data/cyber.db")
-OUT_IMG = Path("reports/events_by_severity.png")
+BASE_DIR = Path(__file__).resolve().parent.parent
+DB_FILE = BASE_DIR / "threat-ledger" / "data" / "cyber.db"
+OUT_IMG = BASE_DIR / "reports" / "events_by_severity.png"
 
 LABELS_PT = {
     "LOW": "Baixa",
@@ -35,6 +36,7 @@ def main():
     plt.ylabel("Quantidade")
     plt.tight_layout()
     plt.savefig(OUT_IMG)
+    plt.close()
     print(f"Grafico salvo em: {OUT_IMG}")
 
 
