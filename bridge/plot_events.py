@@ -1,0 +1,35 @@
+import sqlite3
+from pathlib import Path
+import matplotlib.pyplot as plt
+
+DB_FILE = Path("threat-ledger/data/cyber.db")
+OUT_IMG = Path("reports/events_by_severity.png")
+
+
+def main():
+    conn = sqlite3.connect(DB_FILE)
+    rows = conn.execute(
+        "SELECT severity, COUNT(*) FROM secops_events GROUP BY severity ORDER BY COUNT(*) DESC"
+    ).fetchall()
+    conn.close()
+
+    if not rows:
+        print("Nenhum evento encontrado em secops_events.")
+        return
+
+    severities = [r[0] for r in rows]
+    counts = [r[1] for r in rows]
+
+    OUT_IMG.parent.mkdir(parents=True, exist_ok=True)
+    plt.figure(figsize=(7, 4))
+    plt.bar(severities, counts)
+    plt.title("Eventos SecOps-LAB por Severidade")
+    plt.xlabel("Severidade")
+    plt.ylabel("Quantidade")
+    plt.tight_layout()
+    plt.savefig(OUT_IMG)
+    print(f"Grafico salvo em: {OUT_IMG}")
+
+
+if __name__ == "__main__":
+    main()
