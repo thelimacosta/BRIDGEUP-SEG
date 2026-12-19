@@ -5,6 +5,13 @@ import matplotlib.pyplot as plt
 DB_FILE = Path("threat-ledger/data/cyber.db")
 OUT_IMG = Path("reports/events_by_severity.png")
 
+LABELS_PT = {
+    "LOW": "Baixa",
+    "MEDIUM": "Média",
+    "HIGH": "Alta",
+    "CRITICAL": "Crítica",
+}
+
 
 def main():
     conn = sqlite3.connect(DB_FILE)
@@ -17,13 +24,13 @@ def main():
         print("Nenhum evento encontrado em secops_events.")
         return
 
-    severities = [r[0] for r in rows]
+    severities = [LABELS_PT.get(str(r[0]).upper(), str(r[0])) for r in rows]
     counts = [r[1] for r in rows]
 
     OUT_IMG.parent.mkdir(parents=True, exist_ok=True)
     plt.figure(figsize=(7, 4))
     plt.bar(severities, counts)
-    plt.title("Eventos SecOps-LAB por Severidade")
+    plt.title("Eventos por Severidade")
     plt.xlabel("Severidade")
     plt.ylabel("Quantidade")
     plt.tight_layout()
