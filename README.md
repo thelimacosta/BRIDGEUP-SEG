@@ -1,19 +1,52 @@
-﻿# BRIDGEUP-SEG
+# BRIDGEUP-SEG
 
-Hub local de operacoes de seguranca (SecOps) e inteligencia de ameacas em PT-BR, unindo coleta de eventos, armazenamento centralizado em SQLite e analise visual.
+Pipeline de ingestao, deduplicacao, consolidacao SQLite e analise de eventos de seguranca integrado entre **BRIDGEUP** (`bridge-up\`) e **THREAT-LEDGER** (`THREAT-LEDGER\`).
 
-## Estrutura do repositorio
+## Arquitetura e componentes
 
-- `bridge-up/`: scripts de ingestao (`ingest_event.py`), sincronizacao (`sync_to_db.py`) e geracao de graficos (`plot_events.py`, `plot_by_source.py`).
-- `reports/`: fila de eventos (`events_queue.jsonl`) e graficos gerados em PNG.
-- `THREAT-LEDGER/`: banco SQLite (`data/cyber.db`), bases de ameacas e notebooks de analise.
+* **`bridge-up\ingest_event.py`**: normaliza e enfileira eventos manuais ou importados de arquivos JSON (`--input-json`) em `reports\events_queue.jsonl`, ignorando duplicatas na fila.
+* **`bridge-up\sync_to_db.py`**: sincroniza `reports\events_queue.jsonl` com a tabela `secops_events` em `THREAT-LEDGER\data\cyber.db` de forma idempotente (evitando insercoes duplicadas).
+* **`bridge-up\run_pipeline.ps1`**: orquestra o fluxo completo usando o interpretador Python em `THREAT-LEDGER\.venv\Scripts\python.exe` e a chave opcional `-IncludeCategory`.
+* **`THREAT-LEDGER\query_events.py`**: consulta eventos filtrados (`--source`, `--severity`, `--category`, `--keyword`, `--limit`), exibe resumo (`--summary`) e exporta em `text`, `csv` ou `json` (`--format`, `--output`).
+* **`THREAT-LEDGER\analyze_events.py`**: gera relatorios tabulares (severidade, origem, categoria e achados `CRITICAL`/`HIGH`) e graficos PNG em `reports\` (`events_by_severity.png`, `events_by_source.png` e, com `--by-category`, `events_by_category.png`).
 
-## Fluxo de uso
+## Importacao JSON e deduplicacao
 
-1. Registrar evento na fila:
-   `THREAT-LEDGER\.venv\Scripts\python.exe bridge-up\ingest_event.py --source zap --category headers --severity MEDIUM --title "Titulo do evento" --details "Detalhes"`
-2. Sincronizar fila com a tabela `secops_events` em `THREAT-LEDGER\data\cyber.db`:
-   `THREAT-LEDGER\.venv\Scripts\python.exe bridge-up\sync_to_db.py`
-3. Gerar graficos em `reports\`:
-   `THREAT-LEDGER\.venv\Scripts\python.exe bridge-up\plot_events.py`
-   `THREAT-LEDGER\.venv\Scripts\python.exe bridge-up\plot_by_source.py`
+O pipeline e projetado para ser **idempotente**: reexecutar o mesmo arquivo JSON ou a mesma fila nao duplica registros na fila (`reports\events_queue.jsonl`) nem na tabela `secops_events` (`THREAT-LEDGER\data\cyber.db`).
+
+* **Fila (`reports\events_queue.jsonl`)**: novos eventos validos sao anexados apenas quando ainda nao constam na fila; eventos ja presentes sao contabilizados como duplicados ignorados.
+* **Banco SQLite (`THREAT-LEDGER\data\cyber.db`)**: a sincronizacao verifica duplicidade antes de inserir na tabela `secops_events`, preservando o total real de eventos e registrando quantos itens foram inseridos ou ignorados.
+
+## Como executar o pipeline (`run_pipeline.ps1`)
+
+Execute os comandos a partir da raiz do repositorio (`SecOps-LAB`) no PowerShell:
+
+```powershell
+# Importar JSON de scanner e rodar analise + graficos padrao (severidade e origem)
+.\bridge-up\run_pipeline.ps1 -Source semgrep -InputJson "reports\semgrep.json"
+
+# Rodar o pipeline incluindo o grafico por categoria (events_by_category.png)
+.\bridge-up\run_pipeline.ps1 -Source semgrep -InputJson "reports\semgrep.json" -IncludeCategory
+
+# Registrar um evento manual e sincronizar com o banco
+.\bridge-up\run_pipeline.ps1 -Source sim -Category anomaly -Severity HIGH -Title "Teste de fluxo" -Details "Detalhe do evento"
+```
+
+## Consultas, exportacao e analises
+
+```powershell
+# Resumo geral no banco
+& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\query_events.py" --summary
+
+# Exportar eventos filtrados para CSV ou JSON
+& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\query_events.py" --severity MEDIUM --format csv --output "reports\medium_events.csv"
+& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\query_events.py" --format json --output "reports\events_export.json"
+
+# Relatorio tabular e graficos via analyze_events.py
+& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\analyze_events.py" --no-charts
+& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\analyze_events.py" --by-category
+```
+
+## Artefatos locais e `.gitignore`
+
+Bancos SQLite (`.db`), filas locais (`reports\events_queue.jsonl`), exportacoes (`*.json`, `*.csv`) e graficos gerados (`reports\*.png`) sao artefatos locais e devem permanecer ignorados pelo Git conforme o `.gitignore` do repositorio.
