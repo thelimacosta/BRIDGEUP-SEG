@@ -1,0 +1,42 @@
+﻿name-template: 'v$RESOLVED_VERSION'
+tag-template: 'v$RESOLVED_VERSION'
+categories:
+  - title: '🚀 Funcionalidades'
+    labels:
+      - 'feat'
+      - 'enhancement'
+  - title: '🐛 Correções'
+    labels:
+      - 'fix'
+      - 'bug'
+  - title: '🔒 Segurança & CI/CD'
+    labels:
+      - 'ci/secops'
+      - 'security'
+  - title: '📦 Dependências'
+    labels:
+      - 'dependencies'
+  - title: '📚 Documentação & Governança'
+    labels:
+      - 'documentation'
+      - 'governance'
+  - title: '🧪 Testes'
+    labels:
+      - 'tests'
+change-template: '- $TITLE @$AUTHOR (#$NUMBER)'
+change-title-escapes: '\<*_&'
+version-resolver:
+  major:
+    labels:
+      - 'major'
+  minor:
+    labels:
+      - 'minor'
+  patch:
+    labels:
+      - 'patch'
+  default: patch
+template: |
+  ## O que mudou
+
+  $CHANGES
