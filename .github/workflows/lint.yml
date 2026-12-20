@@ -1,4 +1,4 @@
-﻿name: Lint & Format (Ruff)
+name: Lint & Format (Ruff)
 
 on:
   push:

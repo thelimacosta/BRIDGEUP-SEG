@@ -1,4 +1,4 @@
-﻿name: Update Dashboard Image
+name: Update Dashboard Image
 
 on:
   push:

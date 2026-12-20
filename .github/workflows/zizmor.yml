@@ -1,4 +1,4 @@
-﻿name: Workflow Security Audit (zizmor)
+name: Workflow Security Audit (zizmor)
 
 on:
   push:

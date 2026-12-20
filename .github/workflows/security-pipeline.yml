@@ -1,4 +1,4 @@
-﻿name: DevSecOps Security Pipeline
+name: DevSecOps Security Pipeline
 on:
   push:
     branches: [ "main" ]

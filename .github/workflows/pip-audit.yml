@@ -1,4 +1,4 @@
-﻿name: Python Dependency Audit (pip-audit)
+name: Python Dependency Audit (pip-audit)
 
 on:
   push:
