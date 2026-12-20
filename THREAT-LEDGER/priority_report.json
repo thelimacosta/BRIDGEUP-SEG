@@ -1,0 +1,82 @@
+[
+  {
+    "id": 34,
+    "band": "P1",
+    "score": 75,
+    "severity": "HIGH",
+    "source": "semgrep",
+    "title": "Token JWT sem expiracao"
+  },
+  {
+    "id": 37,
+    "band": "P1",
+    "score": 75,
+    "severity": "HIGH",
+    "source": "semgrep",
+    "title": "Validacao de token ausente em rota sensivel"
+  },
+  {
+    "id": 74,
+    "band": "P1",
+    "score": 75,
+    "severity": "HIGH",
+    "source": "semgrep",
+    "title": "python.lang.security.audit.exec-used (app/runner.py:42)"
+  },
+  {
+    "id": 38,
+    "band": "P2",
+    "score": 65,
+    "severity": "CRITICAL",
+    "source": "trivy",
+    "title": "Pacote vulneravel em imagem base do container"
+  },
+  {
+    "id": 102,
+    "band": "P3",
+    "score": 35,
+    "severity": "MEDIUM",
+    "source": "semgrep",
+    "title": "python.lang.security.audit.subprocess-shell-true (app/worker.py:88)"
+  },
+  {
+    "id": 32,
+    "band": "P4",
+    "score": 30,
+    "severity": "MEDIUM",
+    "source": "zap",
+    "title": "Header Server presente em resposta 404"
+  },
+  {
+    "id": 33,
+    "band": "P4",
+    "score": 30,
+    "severity": "MEDIUM",
+    "source": "zap",
+    "title": "Header Server presente em resposta 404"
+  },
+  {
+    "id": 36,
+    "band": "P4",
+    "score": 30,
+    "severity": "MEDIUM",
+    "source": "zap",
+    "title": "Ausencia de cabecalho Content-Security-Policy"
+  },
+  {
+    "id": 83,
+    "band": "P4",
+    "score": 30,
+    "severity": "MEDIUM",
+    "source": "zap",
+    "title": "Header Server ausente"
+  },
+  {
+    "id": 35,
+    "band": "P4",
+    "score": 0,
+    "severity": "HIGH",
+    "source": "sim",
+    "title": "Teste de fluxo ponta a ponta"
+  }
+]
