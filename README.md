@@ -253,7 +253,7 @@ BRIDGEUP-SEG/
 │   └── run_pipeline.ps1           # Atalho: ingestão + sync + análise
 ├── THREAT-LEDGER/                 # Banco, consultas, análise e notebook
 │   ├── data/                      # cyber.db e datasets (CSV)
-│   ├── images/                    # Gráficos da análise exploratória
+│   ├── images/                    # Gráficos da análise
 │   ├── notebooks/                 # analise_cyber.ipynb
 │   ├── sql/                       # Consultas de análise
 │   ├── query_events.py            # Resumo, filtros e exportação
@@ -261,23 +261,6 @@ BRIDGEUP-SEG/
 ├── SecOps-LAB/                    # Laboratório de testes e simulações
 └── LICENSE
 ```
-
----
-
-## Análise de Dados (THREAT-LEDGER)
-
-Além do fluxo de alertas, o THREAT-LEDGER traz uma análise exploratória de incidentes de segurança em [`notebooks/analise_cyber.ipynb`](THREAT-LEDGER/notebooks/analise_cyber.ipynb), com consultas em [`sql/analysis_queries.sql`](THREAT-LEDGER/sql/analysis_queries.sql).
-
-<table>
-  <tr>
-    <td align="center"><img src="THREAT-LEDGER/images/evolucao_anual.png" alt="Evolução anual" width="100%" /><br /><sub><b>Evolução anual</b></sub></td>
-    <td align="center"><img src="THREAT-LEDGER/images/prejuizo_por_ataque.png" alt="Prejuízo por tipo de ataque" width="100%" /><br /><sub><b>Prejuízo por tipo de ataque</b></sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="THREAT-LEDGER/images/vulnerabilidades_por_setor.png" alt="Vulnerabilidades por setor" width="100%" /><br /><sub><b>Vulnerabilidades por setor</b></sub></td>
-    <td align="center"><img src="THREAT-LEDGER/images/projecao_2025_2030.png" alt="Projeção 2025-2030" width="100%" /><br /><sub><b>Projeção 2025–2030</b></sub></td>
-  </tr>
-</table>
 
 ---
 
