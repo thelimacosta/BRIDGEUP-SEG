@@ -11,7 +11,7 @@ on:
   schedule:
     - cron: '0 9 * * 1'
   workflow_dispatch:
-  issue_comment:
+  issue_comment: # zizmor: ignore[dangerous-triggers] (guarded by author_association)
     types: [created]
   pull_request:
     types: [opened, synchronize, reopened]
@@ -222,7 +222,16 @@ jobs:
             });
 
   respond-and-mention:
-    if: github.event_name == 'issue_comment' && github.event.comment.user.type != 'Bot'
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.comment.user.type != 'Bot' &&
+      (github.event.comment.author_association == 'OWNER' ||
+       github.event.comment.author_association == 'MEMBER' ||
+       github.event.comment.author_association == 'COLLABORATOR')
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
     runs-on: ubuntu-latest
     steps:
       - name: Responder comentário com Gemini e marcar mantenedor
