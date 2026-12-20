@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -14,7 +15,9 @@ BORDER = "#30363d"
 TEXT = "#e6edf3"
 MUTED = "#8b949e"
 ACCENT_RED = "#f85149"
+ACCENT_ORANGE = "#fb8f44"
 ACCENT_BLUE = "#58a6ff"
+ACCENT_GREEN = "#3fb950"
 
 SEVERITY_COLORS = {
     "CRITICAL": "#f85149",
@@ -27,6 +30,8 @@ SOURCES_COLORS = {
     "SEMGREP": "#1f6feb",
     "ZAP": "#58a6ff",
     "TRIVY": "#3fb950",
+    "GITLEAKS": "#f778ba",
+    "SCORECARD": "#e3b341",
     "SIM": "#a371f7",
 }
 
@@ -41,6 +46,8 @@ SOURCES_PT = {
     "ZAP": "zap",
     "SEMGREP": "semgrep",
     "TRIVY": "trivy",
+    "GITLEAKS": "gitleaks",
+    "SCORECARD": "scorecard",
     "SIM": "sim",
 }
 
@@ -72,7 +79,7 @@ def draw_card(fig, x, y, w, h, title):
 
 
 def get_column_names(conn, table="secops_events"):
-    rows = conn.execute("PRAGMA table_info(secops_events)").fetchall()
+    rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
     return {r[1] for r in rows}
 
 
@@ -97,7 +104,8 @@ def main():
     cat_rows = []
     if cat_col:
         cat_rows = conn.execute(
-            "SELECT LOWER(category), COUNT(*) FROM secops_events GROUP BY LOWER(category) ORDER BY COUNT(*) DESC LIMIT 5"
+            "SELECT LOWER(category), COUNT(*) FROM secops_events "
+            "GROUP BY LOWER(category) ORDER BY COUNT(*) DESC LIMIT 5"
         ).fetchall()
 
     msg_col = next((c for c in ("title", "message", "description", "summary") if c in cols), None)
@@ -122,7 +130,16 @@ def main():
     conn.close()
 
     sev_map = dict(sev_rows)
-    crit_high = sev_map.get("CRITICAL", 0) + sev_map.get("HIGH", 0)
+    crit_count = sev_map.get("CRITICAL", 0)
+    high_count = sev_map.get("HIGH", 0)
+    crit_high = crit_count + high_count
+
+    if crit_count > 0:
+        status_text, status_color = "STATUS: CRITICAL", ACCENT_RED
+    elif high_count > 0:
+        status_text, status_color = "STATUS: WARN", ACCENT_ORANGE
+    else:
+        status_text, status_color = "STATUS: OK", ACCENT_GREEN
 
     fig = plt.figure(figsize=(9, 9), dpi=120, facecolor=BG)
 
@@ -157,14 +174,17 @@ def main():
     fig.text(
         0.935,
         0.918,
-        "STATUS: OK",
-        color=ACCENT_BLUE,
+        status_text,
+        color=status_color,
         fontsize=10,
         fontweight="bold",
         family="monospace",
         ha="right",
         bbox=dict(
-            boxstyle="round,pad=0.35", facecolor="#0d1117", edgecolor=ACCENT_BLUE, linewidth=1.0
+            boxstyle="round,pad=0.35",
+            facecolor="#0d1117",
+            edgecolor=status_color,
+            linewidth=1.0,
         ),
     )
 
@@ -290,14 +310,15 @@ def main():
             0.54, 0.25, "Nenhum achado CRITICAL/HIGH", color=MUTED, fontsize=9, family="monospace"
         )
 
+    updated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     fig.text(
         0.5,
         0.032,
-        "SECOPS-LAB  •  BRIDGE-UP  •  THREAT-LEDGER  //  OPEN-SOURCE SECURITY HUB",
+        f"SECOPS-LAB  •  BRIDGE-UP  •  THREAT-LEDGER  //  ATUALIZADO: {updated_at}",
         ha="center",
         va="center",
         color=MUTED,
-        fontsize=8.5,
+        fontsize=8.2,
         family="monospace",
     )
 
