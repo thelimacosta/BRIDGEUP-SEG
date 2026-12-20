@@ -1,0 +1,72 @@
+[
+  {
+    "fingerprint": "2f13fd8a375720c6",
+    "source": "zap",
+    "category": "headers",
+    "severity": "MEDIUM",
+    "title": "Header Server presente em resposta 404"
+  },
+  {
+    "fingerprint": "2f13fd8a375720c6",
+    "source": "zap",
+    "category": "headers",
+    "severity": "MEDIUM",
+    "title": "Header Server presente em resposta 404"
+  },
+  {
+    "fingerprint": "fd717c798925c70b",
+    "source": "semgrep",
+    "category": "auth",
+    "severity": "HIGH",
+    "title": "Token JWT sem expiracao"
+  },
+  {
+    "fingerprint": "6c6d6ec7b668f765",
+    "source": "sim",
+    "category": "anomaly",
+    "severity": "HIGH",
+    "title": "Teste de fluxo ponta a ponta"
+  },
+  {
+    "fingerprint": "4c3dc2cbe2117ae4",
+    "source": "zap",
+    "category": "headers",
+    "severity": "MEDIUM",
+    "title": "Ausencia de cabecalho Content-Security-Policy"
+  },
+  {
+    "fingerprint": "5da9fd1431ffad1d",
+    "source": "semgrep",
+    "category": "auth",
+    "severity": "HIGH",
+    "title": "Validacao de token ausente em rota sensivel"
+  },
+  {
+    "fingerprint": "8725fa63572ef44b",
+    "source": "trivy",
+    "category": "vuln",
+    "severity": "CRITICAL",
+    "title": "Pacote vulneravel em imagem base do container"
+  },
+  {
+    "fingerprint": "7a146d49d3ee5a1a",
+    "source": "semgrep",
+    "category": "sast",
+    "severity": "HIGH",
+    "title": "python.lang.security.audit.exec-used (app/runner.py:42)"
+  },
+  {
+    "fingerprint": "3c4c446b0c694d17",
+    "source": "zap",
+    "category": "headers",
+    "severity": "MEDIUM",
+    "title": "Header Server ausente"
+  },
+  {
+    "fingerprint": "a942b241927fe3a2",
+    "source": "semgrep",
+    "category": "sast",
+    "severity": "MEDIUM",
+    "title": "python.lang.security.audit.subprocess-shell-true (app/worker.py:88)"
+  }
+]
