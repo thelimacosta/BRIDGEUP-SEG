@@ -1,4 +1,4 @@
-ï»¿name: BridgeUp-Seg Auto Issue & Mention Bot
+name: BridgeUp-Seg Auto Issue & Mention Bot
 
 on:
   push:
@@ -27,7 +27,7 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout do repositÃ³rio
+      - name: Checkout do repositório
         uses: actions/checkout@v4
 
       - name: Configurar Python
@@ -40,10 +40,10 @@ jobs:
           if [ -f "bridge-up/auto_triage_issues.py" ] && [ -f "THREAT-LEDGER/data/cyber.db" ]; then
             python bridge-up/auto_triage_issues.py --limit 5
           else
-            echo "Script ou cyber.db nÃ£o encontrado."
+            echo "Script ou cyber.db não encontrado."
           fi
 
-      - name: Publicar Issues no GitHub (com labels automÃ¡ticas via Gemini)
+      - name: Publicar Issues no GitHub (com labels automáticas via Gemini)
         uses: actions/github-script@v7
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -66,9 +66,9 @@ jobs:
               const fallback = ['security'];
               if (!process.env.GEMINI_API_KEY) return fallback;
               const prompt = [
-                'Retorne APENAS um array JSON de strings com 2 a 4 labels em inglÃªs/minÃºsculo para classificar esta issue de SecOps.',
-                'OpÃ§Ãµes recomendadas: security, critical, high, medium, docker, python, github-actions, good first issue, needs-triage.',
-                `TÃ­tulo: ${title}`,
+                'Retorne APENAS um array JSON de strings com 2 a 4 labels em inglês/minúsculo para classificar esta issue de SecOps.',
+                'Opções recomendadas: security, critical, high, medium, docker, python, github-actions, good first issue, needs-triage.',
+                `Título: ${title}`,
                 `Corpo: ${body.slice(0, 1200)}`
               ].join('\n');
               try {
@@ -115,7 +115,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: ValidaÃ§Ã£o rÃ¡pida de sintaxe Python
+      - name: Validação rápida de sintaxe Python
         id: scan
         run: |
           echo "status=OK" >> "$GITHUB_OUTPUT"
@@ -124,7 +124,7 @@ jobs:
           fi
           cat scan_err.txt 2>/dev/null || true
 
-            - name: Scan de seguranÃ§a com Trivy (SARIF + Annotations)
+      - name: Scan de segurança com Trivy (SARIF + Annotations)
         uses: aquasecurity/trivy-action@0.28.0
         continue-on-error: true
         with:
@@ -142,7 +142,7 @@ jobs:
         with:
           sarif_file: 'trivy-results.sarif'
 
-      - name: Revisar PR com Gemini + Trivy e comentar (sem merge automÃ¡tico)
+      - name: Revisar PR com Gemini + Trivy e comentar (sem merge automático)
         uses: actions/github-script@v7
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -159,21 +159,21 @@ jobs:
             const diffSummary = files.map(f => `### ${f.filename} (${f.status})\n${(f.patch || '').slice(0, 1200)}`).join('\n\n').slice(0, 5000);
             const trivyReport = fs.existsSync('trivy-report.txt')
               ? fs.readFileSync('trivy-report.txt', 'utf8').slice(0, 2500)
-              : 'RelatÃ³rio do Trivy nÃ£o disponÃ­vel nesta execuÃ§Ã£o.';
+              : 'Relatório do Trivy não disponível nesta execução.';
 
-            let reviewText = 'NÃ£o foi possÃ­vel gerar a anÃ¡lise automÃ¡tica (verifique se `GEMINI_API_KEY` estÃ¡ configurada).';
+            let reviewText = 'Não foi possível gerar a análise automática (verifique se `GEMINI_API_KEY` está configurada).';
             if (process.env.GEMINI_API_KEY) {
               const prompt = [
-                'VocÃª Ã© o revisor tÃ©cnico do repositÃ³rio BRIDGEUP-SEG (SecOps, Python, Docker, GitHub Actions).',
-                'Analise o PR e o relatÃ³rio do Trivy abaixo e responda de forma direta em portuguÃªs com:',
-                '1. **O que estÃ¡ bom**',
+                'Você é o revisor técnico do repositório BRIDGEUP-SEG (SecOps, Python, Docker, GitHub Actions).',
+                'Analise o PR e o relatório do Trivy abaixo e responda de forma direta em português com:',
+                '1. **O que está bom**',
                 '2. **O que precisa ajustar ou validar**',
-                '3. **SugestÃ£o de CorreÃ§Ã£o (dry-run diff):** quando identificar risco ou vulnerabilidade, inclua um bloco markdown ```diff mostrando a linha a remover (-) e a linha segura a adicionar (+). Nunca assuma aplicaÃ§Ã£o automÃ¡tica (Human-in-the-Loop).',
-                '4. **AvaliaÃ§Ã£o do Trivy / SeguranÃ§a (indique claramente se hÃ¡ riscos CRITICAL/HIGH)**',
-                `Status da validaÃ§Ã£o rÃ¡pida de sintaxe: ${process.env.SCAN_STATUS}`,
-                `TÃ­tulo do PR: ${pr.title}`,
-                `DescriÃ§Ã£o: ${pr.body || '(vazia)'}`,
-                `RelatÃ³rio Trivy (CRITICAL/HIGH):\n${trivyReport}`,
+                '3. **Sugestão de Correção (dry-run diff):** quando identificar risco ou vulnerabilidade, inclua um bloco markdown ```diff mostrando a linha a remover (-) e a linha segura a adicionar (+). Nunca assuma aplicação automática (Human-in-the-Loop).',
+                '4. **Avaliação do Trivy / Segurança (indique claramente se há riscos CRITICAL/HIGH)**',
+                `Status da validação rápida de sintaxe: ${process.env.SCAN_STATUS}`,
+                `Título do PR: ${pr.title}`,
+                `Descrição: ${pr.body || '(vazia)'}`,
+                `Relatório Trivy (CRITICAL/HIGH):\n${trivyReport}`,
                 `Diff resumido:\n${diffSummary}`
               ].join('\n\n');
 
@@ -191,13 +191,13 @@ jobs:
             }
 
             const body = [
-              `## RevisÃ£o AutomÃ¡tica BRIDGEUP-SEG (Gemini + Trivy)`,
+              `## Revisão Automática BRIDGEUP-SEG (Gemini + Trivy)`,
               `**Sintaxe Python:** \`${process.env.SCAN_STATUS}\``,
               ``,
               reviewText,
               ``,
               `---`,
-              `> Chamando **@thelimacosta** para a validaÃ§Ã£o final antes de qualquer merge (merge automÃ¡tico desativado).`
+              `> Chamando **@thelimacosta** para a validação final antes de qualquer merge (merge automático desativado).`
             ].join('\n');
 
             await github.rest.issues.createComment({
@@ -218,7 +218,7 @@ jobs:
     if: github.event_name == 'issue_comment' && github.event.comment.user.type != 'Bot'
     runs-on: ubuntu-latest
     steps:
-      - name: Responder comentÃ¡rio com Gemini e marcar mantenedor
+      - name: Responder comentário com Gemini e marcar mantenedor
         uses: actions/github-script@v7
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -229,15 +229,15 @@ jobs:
             const author = comment.user.login;
             if (author === 'thelimacosta') return;
 
-            let reply = `OlÃ¡ @${author}! Recebi sua mensagem e jÃ¡ chamei **@thelimacosta** para dar uma olhada.`;
+            let reply = `Olá @${author}! Recebi sua mensagem e já chamei **@thelimacosta** para dar uma olhada.`;
             if (process.env.GEMINI_API_KEY) {
               const prompt = [
-                'VocÃª Ã© o assistente tÃ©cnico do repositÃ³rio BRIDGEUP-SEG (SecOps).',
-                'Responda ao comentÃ¡rio de forma curta, Ãºtil e tÃ©cnica em portuguÃªs.',
-                'Se a pessoa tiver dÃºvida ou trava, indique o prÃ³ximo passo prÃ¡tico.',
+                'Você é o assistente técnico do repositório BRIDGEUP-SEG (SecOps).',
+                'Responda ao comentário de forma curta, útil e técnica em português.',
+                'Se a pessoa tiver dúvida ou trava, indique o próximo passo prático.',
                 `Issue/PR: #${issue.number} - ${issue.title}`,
                 `Contexto resumido: ${(issue.body || '').slice(0, 800)}`,
-                `ComentÃ¡rio de @${author}: ${comment.body}`
+                `Comentário de @${author}: ${comment.body}`
               ].join('\n\n');
 
               try {
