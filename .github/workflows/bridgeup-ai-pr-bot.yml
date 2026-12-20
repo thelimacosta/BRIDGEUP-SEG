@@ -114,7 +114,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Validação pós-scanner (checar sintaxe Python/YAML)
+      - name: Validação rápida de sintaxe Python
         id: scan
         run: |
           echo "status=OK" >> "$GITHUB_OUTPUT"
@@ -123,32 +123,48 @@ jobs:
           fi
           cat scan_err.txt 2>/dev/null || true
 
-      - name: Revisar PR com Gemini e comentar (sem merge automático)
+      - name: Scan de segurança com Trivy (filesystem)
+        uses: aquasecurity/trivy-action@0.28.0
+        continue-on-error: true
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          severity: 'CRITICAL,HIGH'
+          format: 'table'
+          output: 'trivy-report.txt'
+          ignore-unfixed: true
+
+      - name: Revisar PR com Gemini + Trivy e comentar (sem merge automático)
         uses: actions/github-script@v7
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SCAN_STATUS: ${{ steps.scan.outputs.status }}
         with:
           script: |
+            const fs = require('fs');
             const pr = context.payload.pull_request;
             const { data: files } = await github.rest.pulls.listFiles({
               owner: context.repo.owner,
               repo: context.repo.repo,
               pull_number: pr.number
             });
-            const diffSummary = files.map(f => `### ${f.filename} (${f.status})\n${(f.patch || '').slice(0, 1200)}`).join('\n\n').slice(0, 6000);
+            const diffSummary = files.map(f => `### ${f.filename} (${f.status})\n${(f.patch || '').slice(0, 1200)}`).join('\n\n').slice(0, 5000);
+            const trivyReport = fs.existsSync('trivy-report.txt')
+              ? fs.readFileSync('trivy-report.txt', 'utf8').slice(0, 2500)
+              : 'Relatório do Trivy não disponível nesta execução.';
 
             let reviewText = 'Não foi possível gerar a análise automática (verifique se `GEMINI_API_KEY` está configurada).';
             if (process.env.GEMINI_API_KEY) {
               const prompt = [
                 'Você é o revisor técnico do repositório BRIDGEUP-SEG (SecOps, Python, Docker, GitHub Actions).',
-                'Analise o PR abaixo e responda de forma direta em português com:',
+                'Analise o PR e o relatório do Trivy abaixo e responda de forma direta em português com:',
                 '1. **O que está bom**',
                 '2. **O que precisa ajustar ou validar**',
-                '3. **Avaliação de segurança (riscos óbvios ou regressões)**',
+                '3. **Avaliação do Trivy / Segurança (indique claramente se há riscos CRITICAL/HIGH)**',
                 `Status da validação rápida de sintaxe: ${process.env.SCAN_STATUS}`,
                 `Título do PR: ${pr.title}`,
                 `Descrição: ${pr.body || '(vazia)'}`,
+                `Relatório Trivy (CRITICAL/HIGH):\n${trivyReport}`,
                 `Diff resumido:\n${diffSummary}`
               ].join('\n\n');
 
@@ -166,8 +182,8 @@ jobs:
             }
 
             const body = [
-              `## Revisão Automática BRIDGEUP-SEG`,
-              `**Status da validação rápida:** \`${process.env.SCAN_STATUS}\``,
+              `## Revisão Automática BRIDGEUP-SEG (Gemini + Trivy)`,
+              `**Sintaxe Python:** \`${process.env.SCAN_STATUS}\``,
               ``,
               reviewText,
               ``,

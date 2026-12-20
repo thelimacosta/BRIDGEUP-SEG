@@ -1,0 +1,46 @@
+﻿name: Update Dashboard Image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'THREAT-LEDGER/data/cyber.db'
+      - 'bridge-up/plot_dashboard.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: |
+          if [ -f "THREAT-LEDGER/requirements.txt" ]; then
+            pip install -r THREAT-LEDGER/requirements.txt
+          fi
+
+      - name: Gerar novo dashboard
+        run: python bridge-up/plot_dashboard.py
+
+      - name: Copiar para docs/dashboard.png e commitar
+        run: |
+          mkdir -p docs
+          if [ -f "reports/dashboard_1x1.png" ]; then
+            cp -f reports/dashboard_1x1.png docs/dashboard.png
+          elif [ -f "reports/dashboard.png" ]; then
+            cp -f reports/dashboard.png docs/dashboard.png
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f docs/dashboard.png
+          git diff --cached --quiet || (git commit -m "chore: auto-update dashboard image [skip ci]" && git push)
