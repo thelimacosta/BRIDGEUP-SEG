@@ -1,24 +1,28 @@
-# Política de Segurança
+# Security Policy / Política de Segurança
 
-## Versões Suportadas
+## Supported Versions / Versões Suportadas
 
-Este repositório segue entrega contínua na branch `main`.
+This repository follows continuous delivery on the `main` branch.
 
-| Versão | Suportada |
-| ------ | --------- |
-| `main` | ✅ Sim    |
+| Version | Supported |
+| ------- | --------- |
+| `main`  | Yes       |
 
-## Como Reportar uma Vulnerabilidade
+## Reporting a Vulnerability / Como Reportar uma Vulnerabilidade
 
-Por favor, **não** abra uma issue pública para relatar vulnerabilidades de segurança.
+Please **do not** open a public GitHub issue to report security vulnerabilities.
 
-Em vez disso:
-1. Utilize o recurso **Report a vulnerability** na aba **Security** deste repositório no GitHub; ou
-2. Entre em contato diretamente com o mantenedor (`@thelimacosta`).
+Instead, report vulnerabilities privately through one of the following channels:
+1. GitHub Private Vulnerability Reporting: https://github.com/thelimacosta/BRIDGEUP-SEG/security/advisories/new
+2. Maintainer contact: `@thelimacosta` on GitHub (via private advisory above).
 
-### O que incluir no relato
-- Descrição clara do problema e possível impacto;
-- Passos para reproduzir (PoC) ou trecho/arquivo afetado;
-- Sugestão de correção, se houver.
+### What to include
+- Clear description of the vulnerability and potential impact;
+- Steps to reproduce (PoC) or affected file/lines;
+- Suggested remediation, if available.
 
-O relato será analisado assim que possível, com priorização para falhas `CRITICAL` e `HIGH`.
+## Response & Disclosure Process / Resposta e Divulgação
+
+- **Initial acknowledgment:** within 72 hours.
+- **Triage & prioritization:** `CRITICAL` and `HIGH` issues are prioritized immediately.
+- **Coordinated disclosure:** please allow reasonable time for remediation before public disclosure.
