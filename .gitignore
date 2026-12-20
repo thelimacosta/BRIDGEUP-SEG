@@ -26,3 +26,6 @@ Thumbs.db
 *.bak
 # Exportacoes CSV locais
 reports/*.csv
+
+.claude/
+reports/
