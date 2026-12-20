@@ -25,7 +25,7 @@ def query_events(limit=50):
     conn.row_factory = sqlite3.Row
     try:
         table = detect_table(conn)
-        rows = conn.execute(f'SELECT * FROM "{table}" LIMIT ?', (limit,)).fetchall()
+        rows = conn.execute("SELECT * FROM secops_events LIMIT ?", (limit,)).fetchall()
         return {"table": table, "count": len(rows), "events": [dict(r) for r in rows]}
     finally:
         conn.close()
@@ -38,7 +38,7 @@ def get_summary():
     conn.row_factory = sqlite3.Row
     try:
         table = detect_table(conn)
-        rows = conn.execute(f'SELECT * FROM "{table}"').fetchall()
+        rows = conn.execute("SELECT * FROM secops_events").fetchall()
         by_sev = {}
         by_src = {}
         for r in rows:

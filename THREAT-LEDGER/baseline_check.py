@@ -20,7 +20,7 @@ def detect_table_and_cols(conn):
 
     # Prefere tabela com 'event' no nome, senão usa a primeira
     table = next((t for t in tables if "event" in t.lower()), tables[0])
-    cols = [r[1] for r in conn.execute(f'PRAGMA table_info("{table}")').fetchall()]
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(secops_events)").fetchall()]
     return table, cols
 
 
@@ -36,7 +36,7 @@ def load_events():
     conn.row_factory = sqlite3.Row
     try:
         table, cols = detect_table_and_cols(conn)
-        rows = conn.execute(f'SELECT * FROM "{table}"').fetchall()
+        rows = conn.execute("SELECT * FROM secops_events").fetchall()
         # Usa colunas de identificação (ignora id/timestamp)
         preferred = [
             "source",

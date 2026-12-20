@@ -81,7 +81,7 @@ def main():
     conn.row_factory = sqlite3.Row
     try:
         table = detect_table(conn)
-        rows = [dict(r) for r in conn.execute(f'SELECT * FROM "{table}"').fetchall()]
+        rows = [dict(r) for r in conn.execute("SELECT * FROM secops_events").fetchall()]
     finally:
         conn.close()
 

@@ -71,8 +71,8 @@ def draw_card(fig, x, y, w, h, title):
     )
 
 
-def get_column_names(conn, table):
-    rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
+def get_column_names(conn, table="secops_events"):
+    rows = conn.execute("PRAGMA table_info(secops_events)").fetchall()
     return {r[1] for r in rows}
 
 
@@ -97,7 +97,7 @@ def main():
     cat_rows = []
     if cat_col:
         cat_rows = conn.execute(
-            f"SELECT LOWER({cat_col}), COUNT(*) FROM secops_events GROUP BY LOWER({cat_col}) ORDER BY COUNT(*) DESC LIMIT 5"
+            "SELECT LOWER(category), COUNT(*) FROM secops_events GROUP BY LOWER(category) ORDER BY COUNT(*) DESC LIMIT 5"
         ).fetchall()
 
     msg_col = next((c for c in ("title", "message", "description", "summary") if c in cols), None)
@@ -106,15 +106,21 @@ def main():
     if msg_col:
         id_expr = id_col if id_col else "rowid"
         cat_expr = f"COALESCE({cat_col}, '-')" if cat_col else "'-'"
-        top_rows = conn.execute(
-            f"""
-            SELECT {id_expr}, UPPER(severity), LOWER(source), LOWER({cat_expr}), {msg_col}
-            FROM secops_events
-            WHERE UPPER(severity) IN ('CRITICAL', 'HIGH')
-            ORDER BY CASE UPPER(severity) WHEN 'CRITICAL' THEN 1 ELSE 2 END, {id_expr} DESC
-            LIMIT 5
-            """
+        all_cols = [r[1] for r in conn.execute("PRAGMA table_info(secops_events)").fetchall()]
+        raw_top = conn.execute(
+            "SELECT rowid, * FROM secops_events WHERE UPPER(severity) IN ('CRITICAL', 'HIGH')"
         ).fetchall()
+        parsed_top = []
+        for r in raw_top:
+            d = dict(zip(["_rowid"] + all_cols, r))
+            rid = d.get("id", d.get("_rowid", 0))
+            sev = str(d.get("severity", "")).upper()
+            src = str(d.get("source", "")).lower()
+            cat = str(d.get("category") or "-").lower()
+            msg = d.get(msg_col, "")
+            parsed_top.append((0 if sev == "CRITICAL" else 1, rid, (rid, sev, src, cat, msg)))
+        parsed_top.sort(key=lambda x: (x[0], -int(x[1]) if str(x[1]).isdigit() else 0))
+        top_rows = [item[2] for item in parsed_top[:5]]
 
     conn.close()
 
