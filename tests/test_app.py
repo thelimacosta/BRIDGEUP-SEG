@@ -3,7 +3,6 @@ from pathlib import Path
 
 import pytest
 
-# Garante que app/app.py possa ser importado a partir da raiz do repositório
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 
 from app import app  # noqa: E402
