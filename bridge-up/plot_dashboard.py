@@ -101,7 +101,6 @@ def main():
         ).fetchall()
 
     msg_col = next((c for c in ("title", "message", "description", "summary") if c in cols), None)
-    id_col = "id" if "id" in cols else None
     top_rows = []
     if msg_col:
         all_cols = [r[1] for r in conn.execute("PRAGMA table_info(secops_events)").fetchall()]
