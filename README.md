@@ -20,6 +20,8 @@
   <a href="#arquitetura-do-ecossistema">Arquitetura</a> •
   <a href="#pipeline-de-segurança-devsecops">Pipeline</a> •
   <a href="#automação-e-bot-com-ia">Bot & IA</a> •
+  <a href="#módulos-devsecops-avançados">Módulos Avançados</a> •
+  <a href="#integração-com-agentes-de-ia">Agentes de IA</a> •
   <a href="#como-rodar-localmente">Como Rodar</a> •
   <a href="#como-contribuir">Como Contribuir</a>
 </p>
@@ -36,8 +38,9 @@ Em vez de deixar vulnerabilidades paradas em logs ou relatórios estáticos, o r
 
 1. O **THREAT-LEDGER** centraliza os achados no banco `cyber.db`.
 2. O **BridgeUp-Seg Bot** lê o banco, abre **GitHub Issues** sem duplicar e aplica **labels automáticas via Gemini**.
-3. Quando alguém comenta ou abre um **Pull Request**, a IA faz a **revisão técnica prévia** e roda uma **validação rápida** antes de marcar `@thelimacosta`.
-4. **Nenhum merge é automático**: a decisão final de produção é sempre humana (*Human-in-the-Loop*).
+3. Quando alguém comenta ou abre um **Pull Request**, a IA faz a **revisão técnica prévia**, sugere a correção em formato **dry-run diff** e roda uma **validação rápida** antes de marcar `@thelimacosta`.
+4. O **baseline de regressão** destaca apenas achados novos e a **priorização P1–P4** mostra o que resolver primeiro.
+5. **Nenhum merge ou correção é automático**: a decisão final de produção é sempre humana (*Human-in-the-Loop*).
 
 **Por que não duplica alertas?** Se você importar o mesmo arquivo JSON ou rodar a sincronização de novo, o programa reconhece que o evento já existe e ignora a repetição. Assim o total continua fiel.
 
@@ -63,8 +66,12 @@ O painel gerado por `bridge-up/plot_dashboard.py` consolida os dados reais do `T
 | **Ingestão** | `bridge-up/ingest_event.py` · `bridge-up/sync_to_db.py` | Recebe alertas (JSON ou manual), coloca na fila e grava no banco sem duplicar |
 | **Orquestração** | `bridge-up/auto_triage_issues.py` | Converte achados do banco em rascunhos de Issues |
 | **Visualização** | `bridge-up/plot_dashboard.py` | Gera o dashboard 2×2 diretamente do `cyber.db` |
+| **Baseline de Regressão** | `THREAT-LEDGER/baseline_check.py` | Compara o `cyber.db` com o baseline aprovado e destaca só os achados novos |
+| **Priorização** | `THREAT-LEDGER/priority_score.py` | Classifica os eventos de `P1` a `P4` com score composto |
+| **Agentes de IA** | `skills/bridgeup-seg/SKILL.md` · `THREAT-LEDGER/mcp_server.py` | Skill e servidor MCP para Claude Code, Cursor e outros agentes consultarem o `cyber.db` |
 | **Bot & IA (PR/Issues)** | `.github/workflows/bridgeup-ai-pr-bot.yml` | Cria Issues, aplica labels, revisa PRs com Gemini e marca `@thelimacosta` |
 | **Pipeline de Segurança** | `.github/workflows/security-pipeline.yml` | SAST (Semgrep), scan de imagem (Trivy), DAST (OWASP ZAP) e publicação da imagem `bridge_up_api` no GHCR |
+| **Transparência** | `BENCHMARK.md` | Composição real da base, cobertura das ferramentas e limitações conhecidas |
 
 ```text
 THREAT-LEDGER (cyber.db)
@@ -77,6 +84,7 @@ auto_triage_issues.py  ──►  GitHub Issues (labels via Gemini)
                                        │
                                        ▼
                 Validação de Sintaxe + Revisão Técnica (Gemini)
+                 + Sugestão de Correção (dry-run diff)
                                        │
                                        ▼
                      Aprovação Manual (@thelimacosta)
@@ -107,12 +115,71 @@ Todo `push` e `pull request` na `main` passa por camadas de verificação antes 
 
 O workflow **`BridgeUp-Seg Auto Issue & Mention Bot`** cuida da triagem automática usando a API do **Gemini 2.5 Flash**:
 
-- **Criação não duplicada de Issues:** lê `THREAT-LEDGER/data/cyber.db` e evita abrir issues com títulos já existentes.
+- **Criação não duplicada de Issues:** lê `THREAT-LEDGER/data/cyber.db` e evita abrir issues com títulos já existentes. A consulta usa `state: 'all'`, então alertas já encerrados não são reabertos.
 - **Etiquetagem automática (Labels):** classifica cada nova issue (ex.: `security`, `critical`, `high`, `docker`, `python`, `github-actions`, `good first issue`).
-- **Feedback imediato em Pull Requests:** lê o *diff* do PR, aponta o que está bom, o que precisa ajustar e valida riscos óbvios de segurança.
+- **Feedback imediato em Pull Requests:** lê o *diff* do PR, aponta o que está bom, o que precisa ajustar e valida riscos óbvios de segurança. O job `ai-pr-review-and-scan` inclui a **Sugestão de Correção (dry-run diff)**: um bloco `diff` com a linha removida (`-`) e a adicionada (`+`), só como sugestão. Nada é aplicado automaticamente.
+- **Resultados do Trivy na aba Security:** o workflow envia o scan em formato **SARIF** para o *Code Scanning* do GitHub, e os achados ficam em *Security → Code scanning*.
 - **Atendimento em comentários:** responde dúvidas técnicas com base no contexto da issue/PR e notifica `@thelimacosta` para acompanhar.
 - **Configuração em forks:** para o bot funcionar no seu fork, crie o secret `GEMINI_API_KEY` em *Settings → Secrets and variables → Actions*.
 - **Quando roda:** a cada `push`, toda segunda-feira às 09:00 UTC (agendado), manualmente (`workflow_dispatch`), em Pull Requests e em comentários de issues/PRs.
+
+---
+
+## Módulos DevSecOps Avançados
+
+Camadas extras sobre o `cyber.db` para separar o que é novo do que já era conhecido, priorizar o que importa e documentar os limites dos dados.
+
+### Baseline de Regressão
+
+O `THREAT-LEDGER/baseline_check.py` compara o estado atual do `cyber.db` com o **baseline aprovado** e destaca **apenas os achados novos**. O baseline só muda de forma explícita, com `--write`, depois de uma triagem humana (*Human-in-the-Loop*).
+
+```powershell
+# Mostrar somente achados novos em relação ao baseline
+& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\baseline_check.py"
+
+# Aprovar o estado atual como novo baseline (decisão humana)
+& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\baseline_check.py" --write
+```
+
+### Priorização Composta P1–P4
+
+O `THREAT-LEDGER/priority_score.py` classifica cada evento em **`P1`** (resolver primeiro) até **`P4`** com um score composto. Eventos de simulação (`source=sim`) são penalizados, para que um teste de laboratório não tome o lugar de um achado real de scanner.
+
+```powershell
+& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\priority_score.py"
+```
+
+### Métricas e Transparência
+
+O [`BENCHMARK.md`](BENCHMARK.md) documenta a composição real da tabela `secops_events` do `cyber.db`, a cobertura de cada ferramenta e as limitações conhecidas.
+
+| Recorte | Distribuição |
+| :--- | :--- |
+| **Total** | 10 eventos: 9 reais de scanners e 1 simulação controlada |
+| **Por gravidade** | `CRITICAL`: 1 · `HIGH`: 4 · `MEDIUM`: 5 |
+| **Por origem** | `semgrep`: 4 · `zap`: 4 · `trivy`: 1 · `sim`: 1 |
+
+> A base é pequena e serve para validar o fluxo de ponta a ponta, não como amostra estatística. Os detalhes estão no `BENCHMARK.md`.
+
+---
+
+## Integração com Agentes de IA
+
+O repositório pode ser operado por agentes como **Claude Code** e **Cursor**, com as mesmas regras de governança do bot.
+
+- **Skill** (`skills/bridgeup-seg/SKILL.md`): instruções e comandos para o agente consultar o `cyber.db` e priorizar alertas. Ela proíbe aplicar correções sem confirmação humana e exige que sugestões venham como bloco `diff` (dry-run).
+- **Servidor MCP** (`THREAT-LEDGER/mcp_server.py`): servidor *zero-dependência* via `stdio` (JSON-RPC) que expõe o `cyber.db` com duas ferramentas:
+
+| Ferramenta | O que retorna |
+| :--- | :--- |
+| `query_events` | Lista os eventos de segurança registrados no `cyber.db` |
+| `get_summary` | Resumo agregado: total, por gravidade e por origem |
+
+Teste rápido no PowerShell:
+
+```powershell
+'{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_summary","arguments":{}}}' | & "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\mcp_server.py"
+```
 
 ---
 
@@ -129,6 +196,8 @@ O workflow **`BridgeUp-Seg Auto Issue & Mention Bot`** cuida da triagem automát
 ![Semgrep](https://img.shields.io/badge/Semgrep-SAST-1B2B3A?style=for-the-badge)
 ![Trivy](https://img.shields.io/badge/Trivy-Container%20Scan-1904DA?style=for-the-badge&logo=aquasecurity&logoColor=white)
 ![OWASP ZAP](https://img.shields.io/badge/OWASP%20ZAP-DAST-00549E?style=for-the-badge&logo=owasp&logoColor=white)
+![SARIF](https://img.shields.io/badge/SARIF-Code%20Scanning-24292F?style=for-the-badge&logo=github&logoColor=white)
+![MCP](https://img.shields.io/badge/MCP-Agentes%20de%20IA-D97757?style=for-the-badge)
 
 </div>
 
@@ -221,6 +290,22 @@ Abra o **Prompt de Comando (`cmd.exe`)** na pasta principal do projeto.
 
 > A fila (`reports\events_queue.jsonl`), as exportações (`.csv`, `.json`) e os gráficos locais (`reports\*.png`) ficam na sua máquina e são ignorados pelo Git. Já o `THREAT-LEDGER/data/cyber.db` é versionado para alimentar o bot automático de triagem.
 
+### Baseline, prioridade e MCP (PowerShell)
+
+```powershell
+# Resumo geral do cyber.db
+& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\query_events.py" --summary
+
+# Achados novos em relação ao baseline
+& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\baseline_check.py"
+
+# Atualizar o baseline após triagem aprovada (Human-in-the-Loop)
+& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\baseline_check.py" --write
+
+# Prioridade composta P1–P4
+& "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\priority_score.py"
+```
+
 ### API de teste em Docker
 
 A API Flask (`app/`) é o alvo das varreduras de Trivy e ZAP e já sai com cabeçalhos de segurança configurados.
@@ -258,7 +343,13 @@ BRIDGEUP-SEG/
 │   ├── notebooks/                 # analise_cyber.ipynb
 │   ├── sql/                       # Consultas de análise
 │   ├── query_events.py            # Resumo, filtros e exportação
-│   └── analyze_events.py          # Maiores riscos + gráficos PNG
+│   ├── analyze_events.py          # Maiores riscos + gráficos PNG
+│   ├── baseline_check.py          # Regressão: só achados novos vs. baseline
+│   ├── priority_score.py          # Prioridade composta P1–P4
+│   └── mcp_server.py              # Servidor MCP (stdio) para agentes de IA
+├── skills/bridgeup-seg/
+│   └── SKILL.md                   # Skill para Claude Code, Cursor etc.
+├── BENCHMARK.md                   # Composição da base, cobertura e limitações
 ├── SecOps-LAB/                    # Laboratório de testes e simulações
 └── LICENSE
 ```
@@ -281,6 +372,8 @@ BRIDGEUP-SEG/
 ## Política de Segurança
 
 - Este repositório adota **revisão humana obrigatória** antes de qualquer merge na `main`.
+- O **baseline** só é atualizado de forma explícita (`--write`) e as correções sugeridas pela IA são sempre **dry-run diff**: nada é aplicado automaticamente.
+- Os resultados do Trivy vão para a aba **Security** do GitHub em formato SARIF.
 - Nenhum segredo ou chave de API é armazenado no código — tudo é gerenciado via **GitHub Secrets** (`GEMINI_API_KEY`).
 
 ---
