@@ -6,6 +6,11 @@
 
 [![Security Pipeline](https://github.com/thelimacosta/BRIDGEUP-SEG/actions/workflows/security-pipeline.yml/badge.svg)](https://github.com/thelimacosta/BRIDGEUP-SEG/actions/workflows/security-pipeline.yml)
 [![Auto Issue & Mention Bot](https://github.com/thelimacosta/BRIDGEUP-SEG/actions/workflows/bridgeup-ai-pr-bot.yml/badge.svg)](https://github.com/thelimacosta/BRIDGEUP-SEG/actions/workflows/bridgeup-ai-pr-bot.yml)
+[![CI Quality, Secret Scan & SBOM](https://github.com/thelimacosta/BRIDGEUP-SEG/actions/workflows/ci-quality-and-secrets.yml/badge.svg)](https://github.com/thelimacosta/BRIDGEUP-SEG/actions/workflows/ci-quality-and-secrets.yml)
+[![Lint & Format (Ruff)](https://github.com/thelimacosta/BRIDGEUP-SEG/actions/workflows/lint.yml/badge.svg)](https://github.com/thelimacosta/BRIDGEUP-SEG/actions/workflows/lint.yml)
+[![Dependency Review](https://github.com/thelimacosta/BRIDGEUP-SEG/actions/workflows/dependency-review.yml/badge.svg)](https://github.com/thelimacosta/BRIDGEUP-SEG/actions/workflows/dependency-review.yml)
+[![Workflow Audit (zizmor)](https://github.com/thelimacosta/BRIDGEUP-SEG/actions/workflows/zizmor.yml/badge.svg)](https://github.com/thelimacosta/BRIDGEUP-SEG/actions/workflows/zizmor.yml)
+[![pip-audit](https://github.com/thelimacosta/BRIDGEUP-SEG/actions/workflows/pip-audit.yml/badge.svg)](https://github.com/thelimacosta/BRIDGEUP-SEG/actions/workflows/pip-audit.yml)
 [![GitHub Issues](https://img.shields.io/github/issues/thelimacosta/BRIDGEUP-SEG?color=f85149&label=Issues%20Abertas)](https://github.com/thelimacosta/BRIDGEUP-SEG/issues)
 [![GitHub Pull Requests](https://img.shields.io/github/issues-pr/thelimacosta/BRIDGEUP-SEG?color=58a6ff&label=Pull%20Requests)](https://github.com/thelimacosta/BRIDGEUP-SEG/pulls)
 [![Powered by Gemini](https://img.shields.io/badge/AI-Gemini%202.5%20Flash-8E75B2?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
@@ -19,6 +24,8 @@
   <a href="#dashboard-2x2">Dashboard</a> •
   <a href="#arquitetura-do-ecossistema">Arquitetura</a> •
   <a href="#pipeline-de-segurança-devsecops">Pipeline</a> •
+  <a href="#governança-e-proteções-ativas">Governança</a> •
+  <a href="#hardening-do-código">Hardening</a> •
   <a href="#automação-e-bot-com-ia">Bot & IA</a> •
   <a href="#módulos-devsecops-avançados">Módulos Avançados</a> •
   <a href="#integração-com-agentes-de-ia">Agentes de IA</a> •
@@ -42,6 +49,8 @@ Em vez de deixar vulnerabilidades paradas em logs ou relatórios estáticos, o r
 4. O **baseline de regressão** destaca apenas achados novos e a **priorização P1–P4** mostra o que resolver primeiro.
 5. **Nenhum merge ou correção é automático**: a decisão final de produção é sempre humana (*Human-in-the-Loop*).
 
+O próprio repositório segue a postura que prega: a `main` é protegida por *rulesets*, todos os checks da esteira passam antes do merge (16/16), as dependências são monitoradas contra *supply chain* e os achados bloqueantes do Semgrep foram zerados.
+
 **Por que não duplica alertas?** Se você importar o mesmo arquivo JSON ou rodar a sincronização de novo, o programa reconhece que o evento já existe e ignora a repetição. Assim o total continua fiel.
 
 ---
@@ -54,7 +63,7 @@ O painel gerado por `bridge-up/plot_dashboard.py` consolida os dados reais do `T
   <img src="docs/dashboard.png" alt="BRIDGEUP-SEG Dashboard 2x2" width="100%" />
 </div>
 
-> *Para gerar ou atualizar o gráfico localmente:* `python bridge-up/plot_dashboard.py`
+> A imagem é atualizada automaticamente pelo workflow `update-dashboard.yml` sempre que o `cyber.db` ou o `plot_dashboard.py` mudam na `main`. *Para gerar localmente:* `python bridge-up/plot_dashboard.py`
 
 ---
 
@@ -71,6 +80,7 @@ O painel gerado por `bridge-up/plot_dashboard.py` consolida os dados reais do `T
 | **Agentes de IA** | `skills/bridgeup-seg/SKILL.md` · `THREAT-LEDGER/mcp_server.py` | Skill e servidor MCP para Claude Code, Cursor e outros agentes consultarem o `cyber.db` |
 | **Bot & IA (PR/Issues)** | `.github/workflows/bridgeup-ai-pr-bot.yml` | Cria Issues, aplica labels, revisa PRs com Gemini e marca `@thelimacosta` |
 | **Pipeline de Segurança** | `.github/workflows/security-pipeline.yml` | SAST (Semgrep), scan de imagem (Trivy), DAST (OWASP ZAP) e publicação da imagem `bridge_up_api` no GHCR |
+| **Qualidade e Supply Chain** | `ci-quality-and-secrets.yml` · `lint.yml` · `dependency-review.yml` · `pip-audit.yml` · `zizmor.yml` | Testes, secret scanning, SBOM, lint, revisão de dependências e auditoria dos workflows |
 | **Transparência** | `BENCHMARK.md` | Composição real da base, cobertura das ferramentas e limitações conhecidas |
 
 ```text
@@ -94,20 +104,60 @@ auto_triage_issues.py  ──►  GitHub Issues (labels via Gemini)
 
 ## Pipeline de Segurança (DevSecOps)
 
-Todo `push` e `pull request` na `main` passa por camadas de verificação antes de qualquer imagem ser publicada:
+Todo `push` e `pull request` na `main` passa por camadas de verificação antes do merge e antes de qualquer imagem ser publicada. Hoje a esteira roda **16 checks, todos verdes**.
 
 <div align="center">
   <img src="Actions.png" alt="Execução do security-pipeline.yml no GitHub Actions" width="85%" />
 </div>
 
+### `security-pipeline.yml`
+
 | Etapa | Ferramenta | O que verifica |
 | :--- | :--- | :--- |
-| **SAST** | Semgrep (`p/default`) | Análise estática do código-fonte |
+| **SAST** | Semgrep (imagem oficial `semgrep/semgrep` em container Docker) | Análise estática com `--config p/default --error`: qualquer achado bloqueante quebra o build |
 | **Container Scan** | Trivy | Vulnerabilidades `CRITICAL` e `HIGH` na imagem Docker (o build falha se encontrar) |
 | **DAST** | OWASP ZAP Baseline | Varredura dinâmica na API Flask rodando em container; relatórios publicados como artefato |
 | **Publish** | GHCR | Publica `ghcr.io/thelimacosta/bridge_up_api:latest` só em `push`, depois que os scans passam |
 
 > A severidade que quebra o build do Trivy pode ser ajustada ao disparar o workflow manualmente (`workflow_dispatch`).
+
+### Demais workflows
+
+| Workflow | Check | O que faz |
+| :--- | :--- | :--- |
+| `ci-quality-and-secrets.yml` | **pytest** | Roda os testes automatizados (`tests/`) |
+| | **Gitleaks** | Procura segredos expostos em todo o histórico do repositório |
+| | **SBOM (CycloneDX)** | Gera a lista de componentes do repositório com o Trivy |
+| `lint.yml` | **Ruff** | `ruff check` e `ruff format --check` sem erros |
+| `dependency-review.yml` | **Dependency Review** | Em PRs, bloqueia dependências novas com vulnerabilidades conhecidas |
+| `pip-audit.yml` | **pip-audit** | Audita as dependências Python do `THREAT-LEDGER` |
+| `zizmor.yml` | **zizmor** | Audita os próprios workflows do GitHub Actions contra más práticas |
+| `update-dashboard.yml` | Dashboard | Regenera `docs/dashboard.png` quando o banco ou o script mudam |
+| `labeler.yml` · `release-drafter.yml` | Organização | Labels automáticas em PRs e rascunho de releases |
+
+---
+
+## Governança e Proteções Ativas
+
+- **Branch `main` protegida (GitHub Rulesets):** push direto bloqueado. Todo código entra por Pull Request e só faz merge com todos os *status checks* obrigatórios aprovados.
+- **Dependency graph + Dependency Review:** o grafo de dependências está ativo e alimenta a revisão automática de dependências em cada PR.
+- **Dependabot** (`.github/dependabot.yml`): atualiza `github-actions` (`/`) e `pip` (`/THREAT-LEDGER`) toda semana, com `cooldown` de **7 dias** (`default-days: 7`). Pacotes recém-publicados só são propostos depois de uma semana, o que reduz o risco de ataques de *supply chain*.
+- **Actions endurecidas:** todas as actions são fixadas por **SHA de commit** e os workflows usam `persist-credentials: false` no checkout, para não deixar o token do Git disponível nos passos seguintes.
+- **Responsáveis e políticas:** `CODEOWNERS`, template de PR e de issue, [`SECURITY.md`](SECURITY.md), [`CONTRIBUTING.md`](CONTRIBUTING.md) e [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
+- **Pre-commit local:** `.pre-commit-config.yaml` com Ruff, Gitleaks e detecção de chaves privadas, para barrar problemas antes do commit.
+
+---
+
+## Hardening do Código
+
+Os **22 achados bloqueantes** do Semgrep foram zerados, e a pipeline hoje falha se algum voltar.
+
+| Área | O que foi feito |
+| :--- | :--- |
+| **SQL Injection** (19 achados) | Removidas as `f-string` em `conn.execute(...)` e trocadas por queries estáticas ou parametrizadas em `baseline_check.py`, `mcp_server.py`, `priority_score.py`, `auto_triage_issues.py` e `plot_dashboard.py` |
+| **Container** (`app/Dockerfile`) | Usuário e grupo sem privilégios (`appuser` / `appgroup`), `COPY --chown=appuser:appgroup` e `USER appuser`: o processo não roda como root |
+| **Flask** (`app/app.py`) | Sem bind fixo em `0.0.0.0`: `HOST` (padrão `127.0.0.1`) e `PORT` (padrão `5000`) vêm de variáveis de ambiente |
+| **Cabeçalhos HTTP** | `X-Content-Type-Options`, `Content-Security-Policy`, `Permissions-Policy`, `Cross-Origin-Resource-Policy` e remoção do header `Server` |
 
 ---
 
@@ -198,6 +248,10 @@ Teste rápido no PowerShell:
 ![OWASP ZAP](https://img.shields.io/badge/OWASP%20ZAP-DAST-00549E?style=for-the-badge&logo=owasp&logoColor=white)
 ![SARIF](https://img.shields.io/badge/SARIF-Code%20Scanning-24292F?style=for-the-badge&logo=github&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-Agentes%20de%20IA-D97757?style=for-the-badge)
+![Ruff](https://img.shields.io/badge/Ruff-Lint%20%26%20Format-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)
+![Gitleaks](https://img.shields.io/badge/Gitleaks-Secret%20Scan-0F172A?style=for-the-badge)
+![Dependabot](https://img.shields.io/badge/Dependabot-Supply%20Chain-025E8C?style=for-the-badge&logo=dependabot&logoColor=white)
+![pytest](https://img.shields.io/badge/pytest-Testes-0A9EDC?style=for-the-badge&logo=pytest&logoColor=white)
 
 </div>
 
@@ -306,17 +360,33 @@ Abra o **Prompt de Comando (`cmd.exe`)** na pasta principal do projeto.
 & "THREAT-LEDGER\.venv\Scripts\python.exe" "THREAT-LEDGER\priority_score.py"
 ```
 
+### Testes e qualidade (PowerShell)
+
+```powershell
+# Testes automatizados
+& "THREAT-LEDGER\.venv\Scripts\python.exe" -m pytest -q
+
+# Lint e formatação (os mesmos checks da pipeline)
+& "THREAT-LEDGER\.venv\Scripts\python.exe" -m pip install ruff
+& "THREAT-LEDGER\.venv\Scripts\python.exe" -m ruff check .
+& "THREAT-LEDGER\.venv\Scripts\python.exe" -m ruff format --check .
+
+# Hooks locais antes de cada commit (opcional)
+pip install pre-commit
+pre-commit install
+```
+
 ### API de teste em Docker
 
-A API Flask (`app/`) é o alvo das varreduras de Trivy e ZAP e já sai com cabeçalhos de segurança configurados.
+A API Flask (`app/`) é o alvo das varreduras de Trivy e ZAP. Ela roda com usuário sem privilégios, já sai com cabeçalhos de segurança e escuta em `127.0.0.1` por padrão. Dentro de um container, defina `HOST=0.0.0.0` para a porta ficar acessível pelo host; `PORT` também é configurável.
 
 ```bash
 # Construir e rodar localmente
 docker build -t bridge_up_api ./app
-docker run -p 5000:5000 bridge_up_api
+docker run -p 5000:5000 -e HOST=0.0.0.0 bridge_up_api
 
 # Ou usar a imagem publicada pelo pipeline
-docker run -p 5000:5000 ghcr.io/thelimacosta/bridge_up_api:latest
+docker run -p 5000:5000 -e HOST=0.0.0.0 ghcr.io/thelimacosta/bridge_up_api:latest
 ```
 
 Teste: `http://localhost:5000/` e `http://localhost:5000/health`.
@@ -327,10 +397,22 @@ Teste: `http://localhost:5000/` e `http://localhost:5000/health`.
 
 ```text
 BRIDGEUP-SEG/
-├── .github/workflows/
-│   ├── security-pipeline.yml      # SAST + Trivy + ZAP + publicação no GHCR
-│   └── bridgeup-ai-pr-bot.yml     # Issues, labels e revisão de PR com Gemini
-├── app/                           # API Flask (alvo dos scans) + Dockerfile
+├── .github/
+│   ├── workflows/
+│   │   ├── security-pipeline.yml      # SAST + Trivy + ZAP + publicação no GHCR
+│   │   ├── bridgeup-ai-pr-bot.yml     # Issues, labels, SARIF e revisão de PR com Gemini
+│   │   ├── ci-quality-and-secrets.yml # pytest + Gitleaks + SBOM
+│   │   ├── lint.yml                   # Ruff (lint + format)
+│   │   ├── dependency-review.yml      # Revisão de dependências em PRs
+│   │   ├── pip-audit.yml              # Auditoria de dependências Python
+│   │   ├── zizmor.yml                 # Auditoria dos workflows
+│   │   ├── update-dashboard.yml       # Atualiza docs/dashboard.png
+│   │   ├── labeler.yml                # Labels automáticas em PRs
+│   │   └── release-drafter.yml        # Rascunho de releases
+│   ├── ISSUE_TEMPLATE/                # Template de issue SecOps
+│   ├── CODEOWNERS · dependabot.yml · labeler.yml · release-drafter.yml
+│   └── pull_request_template.md
+├── app/                           # API Flask (alvo dos scans) + Dockerfile não-root
 ├── bridge-up/                     # Ingestão, sincronização, triagem e gráficos
 │   ├── ingest_event.py            # Fila local de alertas (sem duplicar)
 │   ├── sync_to_db.py              # Fila → banco SQLite
@@ -345,12 +427,17 @@ BRIDGEUP-SEG/
 │   ├── query_events.py            # Resumo, filtros e exportação
 │   ├── analyze_events.py          # Maiores riscos + gráficos PNG
 │   ├── baseline_check.py          # Regressão: só achados novos vs. baseline
+│   ├── baseline.json              # Baseline aprovado
 │   ├── priority_score.py          # Prioridade composta P1–P4
 │   └── mcp_server.py              # Servidor MCP (stdio) para agentes de IA
 ├── skills/bridgeup-seg/
 │   └── SKILL.md                   # Skill para Claude Code, Cursor etc.
-├── BENCHMARK.md                   # Composição da base, cobertura e limitações
+├── tests/                         # Testes automatizados (pytest)
+├── docs/dashboard.png             # Dashboard 2x2 (gerado automaticamente)
 ├── SecOps-LAB/                    # Laboratório de testes e simulações
+├── BENCHMARK.md                   # Composição da base, cobertura e limitações
+├── SECURITY.md · CONTRIBUTING.md · CODE_OF_CONDUCT.md · CHANGELOG.md
+├── pyproject.toml · .pre-commit-config.yaml · .editorconfig
 └── LICENSE
 ```
 
@@ -363,17 +450,21 @@ BRIDGEUP-SEG/
    ```bash
    git checkout -b fix/issue-38
    ```
-3. Implemente a correção e abra um **Pull Request** referenciando o número da issue (ex.: `Fixes #38`).
-4. Aguarde a **revisão automática do bot** — se precisar ajustar algo, ele vai te guiar no próprio PR.
+3. Rode os testes e o lint localmente (veja [Testes e qualidade](#testes-e-qualidade-powershell)) e abra um **Pull Request** referenciando o número da issue (ex.: `Fixes #38`). Como a `main` é protegida, não existe push direto: tudo passa por PR.
+4. Aguarde os **checks da pipeline** e a **revisão automática do bot**: se precisar ajustar algo, ele sugere a correção em *dry-run diff* no próprio PR.
 5. Após a validação final de **`@thelimacosta`**, seu PR será mergeado!
+
+Mais detalhes em [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---
 
 ## Política de Segurança
 
-- Este repositório adota **revisão humana obrigatória** antes de qualquer merge na `main`.
+- Este repositório adota **revisão humana obrigatória** antes de qualquer merge na `main`, que é protegida por *rulesets*: sem push direto e com todos os status checks obrigatórios.
+- Para reportar uma vulnerabilidade, siga o [`SECURITY.md`](SECURITY.md): não abra issue pública com detalhes exploráveis.
 - O **baseline** só é atualizado de forma explícita (`--write`) e as correções sugeridas pela IA são sempre **dry-run diff**: nada é aplicado automaticamente.
 - Os resultados do Trivy vão para a aba **Security** do GitHub em formato SARIF.
+- Dependências são vigiadas por Dependabot (com *cooldown* de 7 dias), Dependency Review e pip-audit; segredos, por Gitleaks.
 - Nenhum segredo ou chave de API é armazenado no código — tudo é gerenciado via **GitHub Secrets** (`GEMINI_API_KEY`).
 
 ---
