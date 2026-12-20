@@ -21,10 +21,10 @@ jobs:
     steps:
       - name: Checkout do CÃ³digo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Executar Semgrep (SAST)
-        uses: semgrep/semgrep-action@713efdd345f3035192eaa63f56867b88e63e4e5d # v1
         with:
-          config: p/default
+          persist-credentials: false
+      - name: Executar Semgrep (SAST)
+        run: docker run --rm -v "${{ github.workspace }}:/src" semgrep/semgrep semgrep --config p/default --error
 
   container-scan:
     name: Varredura de Imagem Docker (Trivy)
@@ -33,6 +33,8 @@ jobs:
     steps:
       - name: Checkout do CÃ³digo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Build da Imagem Docker
         run: docker build -t bridge_up_api:latest ./app
       - name: Executar Varredura com Trivy
@@ -49,6 +51,8 @@ jobs:
     steps:
       - name: Checkout do CÃ³digo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Build da Imagem Docker
         run: docker build -t bridge_up_api:test ./app
       - name: Subir o Container
@@ -91,6 +95,8 @@ jobs:
     steps:
       - name: Checkout do CÃ³digo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Login no GHCR
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
