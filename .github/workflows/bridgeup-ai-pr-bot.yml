@@ -1,0 +1,120 @@
+﻿name: BridgeUp-Seg Auto Issue & Mention Bot
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.py'
+      - '**.yml'
+      - '**.yaml'
+      - 'THREAT-LEDGER/data/**'
+  schedule:
+    - cron: '0 9 * * 1' # Toda segunda-feira às 09:00 UTC
+  workflow_dispatch:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  auto-create-issues:
+    if: github.event_name != 'issue_comment'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Gerar rascunhos de Issues do THREAT-LEDGER
+        run: |
+          if [ -f "bridge-up/auto_triage_issues.py" ] && [ -f "THREAT-LEDGER/data/cyber.db" ]; then
+            python bridge-up/auto_triage_issues.py --limit 5
+          else
+            echo "Script ou cyber.db não encontrado."
+          fi
+
+      - name: Publicar Issues no GitHub (sem duplicar)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const draftsDir = 'reports/issue_drafts';
+
+            if (!fs.existsSync(draftsDir)) {
+              console.log('Nenhum rascunho gerado.');
+              return;
+            }
+
+            // Busca issues abertas para não duplicar
+            const { data: openIssues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              per_page: 100
+            });
+            const existingTitles = new Set(openIssues.map(i => i.title.trim()));
+
+            const files = fs.readdirSync(draftsDir).filter(f => f.endsWith('.md'));
+            for (const file of files) {
+              const content = fs.readFileSync(path.join(draftsDir, file), 'utf8');
+              const lines = content.split('\n');
+              const title = (lines[0] || file).replace(/^#\s*/, '').trim();
+              const body = lines.slice(1).join('\n').trim();
+
+              if (existingTitles.has(title)) {
+                console.log(`Pulando duplicada: ${title}`);
+                continue;
+              }
+
+              const labels = ['security'];
+              if (file.includes('critical')) labels.push('critical');
+              if (file.includes('high')) labels.push('high', 'good first issue');
+
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels
+              });
+              console.log(`Issue criada: ${title}`);
+            }
+
+  respond-and-mention:
+    if: github.event_name == 'issue_comment' && github.event.comment.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Responder comentário e marcar mantenedor
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const comment = context.payload.comment;
+            const issue = context.payload.issue;
+            const author = comment.user.login;
+
+            if (author === 'thelimacosta') {
+              return;
+            }
+
+            const body = [
+              `Olá @${author}! Obrigado por interagir no **BRIDGEUP-SEG**.`,
+              ``,
+              `Recebi sua mensagem:`,
+              `> ${comment.body.slice(0, 220)}`,
+              ``,
+              `Marcando **@thelimacosta** para acompanhar e dar o aval final antes de qualquer merge.`
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issue.number,
+              body
+            });
