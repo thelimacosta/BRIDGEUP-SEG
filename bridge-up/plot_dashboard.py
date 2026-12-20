@@ -79,7 +79,7 @@ def draw_card(fig, x, y, w, h, title):
 
 
 def get_column_names(conn, table="secops_events"):
-    rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
+    rows = conn.execute("PRAGMA table_info(secops_events)").fetchall()
     return {r[1] for r in rows}
 
 
