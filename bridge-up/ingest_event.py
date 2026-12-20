@@ -1,4 +1,4 @@
-﻿import argparse
+import argparse
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -114,13 +114,15 @@ def parse_semgrep(data: dict, default_category: str) -> list[dict]:
         loc = f"{path}:{line}" if line else path
         rule_id = item.get("check_id", "regra-semgrep")
         message = extra.get("message") or rule_id
-        events.append({
-            "source": "semgrep",
-            "category": default_category or "sast",
-            "severity": extra.get("severity", "MEDIUM"),
-            "title": f"{rule_id} ({loc})",
-            "details": message,
-        })
+        events.append(
+            {
+                "source": "semgrep",
+                "category": default_category or "sast",
+                "severity": extra.get("severity", "MEDIUM"),
+                "title": f"{rule_id} ({loc})",
+                "details": message,
+            }
+        )
     return events
 
 
@@ -135,24 +137,28 @@ def parse_trivy(data: dict, default_category: str) -> list[dict]:
             pkg_label = f"{pkg}@{ver}" if ver else pkg
             title = vuln.get("Title") or f"{cve_id} em {pkg_label}"
             desc = vuln.get("Description") or f"Alvo: {target_name} | Pacote: {pkg_label}"
-            events.append({
-                "source": "trivy",
-                "category": default_category or "vuln",
-                "severity": vuln.get("Severity", "MEDIUM"),
-                "title": f"[{cve_id}] {title}",
-                "details": f"{desc} (Alvo: {target_name})",
-            })
+            events.append(
+                {
+                    "source": "trivy",
+                    "category": default_category or "vuln",
+                    "severity": vuln.get("Severity", "MEDIUM"),
+                    "title": f"[{cve_id}] {title}",
+                    "details": f"{desc} (Alvo: {target_name})",
+                }
+            )
         for misconf in target.get("Misconfigurations", []) or []:
             mis_id = misconf.get("ID", "MISCONF")
             title = misconf.get("Title") or mis_id
             msg = misconf.get("Message") or misconf.get("Description") or title
-            events.append({
-                "source": "trivy",
-                "category": default_category or "misconfig",
-                "severity": misconf.get("Severity", "MEDIUM"),
-                "title": f"[{mis_id}] {title}",
-                "details": f"{msg} (Alvo: {target_name})",
-            })
+            events.append(
+                {
+                    "source": "trivy",
+                    "category": default_category or "misconfig",
+                    "severity": misconf.get("Severity", "MEDIUM"),
+                    "title": f"[{mis_id}] {title}",
+                    "details": f"{msg} (Alvo: {target_name})",
+                }
+            )
     return events
 
 
@@ -169,13 +175,15 @@ def parse_zap(data: dict, default_category: str) -> list[dict]:
             details = f"{desc} | Instâncias: {len(instances)}"
             if sample_uri:
                 details += f" | Ex.: {sample_uri}"
-            events.append({
-                "source": "zap",
-                "category": default_category or "dast",
-                "severity": risk,
-                "title": f"{name} ({site_name})",
-                "details": details,
-            })
+            events.append(
+                {
+                    "source": "zap",
+                    "category": default_category or "dast",
+                    "severity": risk,
+                    "title": f"{name} ({site_name})",
+                    "details": details,
+                }
+            )
     return events
 
 
@@ -194,7 +202,9 @@ def ingest_from_json(json_path: Path, source: str, default_category: str) -> tup
     elif tool == "zap":
         parsed = parse_zap(data, default_category)
     else:
-        raise ValueError(f"Fonte '{source}' nao suportada para leitura JSON. Use: semgrep, trivy ou zap.")
+        raise ValueError(
+            f"Fonte '{source}' nao suportada para leitura JSON. Use: semgrep, trivy ou zap."
+        )
 
     seen_keys = load_existing_queue_keys(OUT_FILE)
     added = 0
@@ -216,11 +226,23 @@ def ingest_from_json(json_path: Path, source: str, default_category: str) -> tup
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Registra evento de seguranca na fila JSONL ou importa saida JSON.")
-    parser.add_argument("--input-json", default="", help="Caminho para arquivo JSON de saida (Semgrep, Trivy ou ZAP)")
-    parser.add_argument("--source", default="zap", help="Origem do evento (ex.: zap, semgrep, trivy, sim)")
-    parser.add_argument("--category", default="", help="Categoria (ex.: headers, auth, vuln, sast, dast)")
-    parser.add_argument("--severity", default="MEDIUM", help="Severidade (ex.: LOW, MEDIUM, HIGH, CRITICAL)")
+    parser = argparse.ArgumentParser(
+        description="Registra evento de seguranca na fila JSONL ou importa saida JSON."
+    )
+    parser.add_argument(
+        "--input-json",
+        default="",
+        help="Caminho para arquivo JSON de saida (Semgrep, Trivy ou ZAP)",
+    )
+    parser.add_argument(
+        "--source", default="zap", help="Origem do evento (ex.: zap, semgrep, trivy, sim)"
+    )
+    parser.add_argument(
+        "--category", default="", help="Categoria (ex.: headers, auth, vuln, sast, dast)"
+    )
+    parser.add_argument(
+        "--severity", default="MEDIUM", help="Severidade (ex.: LOW, MEDIUM, HIGH, CRITICAL)"
+    )
     parser.add_argument(
         "--title",
         default="Header Server presente em resposta 404",

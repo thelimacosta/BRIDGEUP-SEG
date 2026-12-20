@@ -138,7 +138,9 @@ def save_bar_chart(
     return out_path
 
 
-def generate_charts(conn: sqlite3.Connection, reports_dir: Path, include_category: bool = False) -> list[Path]:
+def generate_charts(
+    conn: sqlite3.Connection, reports_dir: Path, include_category: bool = False
+) -> list[Path]:
     saved: list[Path] = []
 
     sev_data = fetch_severity_counts(conn)
@@ -183,9 +185,15 @@ def parse_args() -> argparse.Namespace:
         description="Gera analises tabulares e graficos a partir de cyber.db."
     )
     parser.add_argument("--db", default=str(DEFAULT_DB), help="Caminho para cyber.db")
-    parser.add_argument("--reports-dir", default=str(DEFAULT_REPORTS_DIR), help="Diretorio de saida dos graficos")
-    parser.add_argument("--no-charts", action="store_true", help="Apenas imprime o relatorio tabular sem gerar PNG")
-    parser.add_argument("--by-category", action="store_true", help="Gera tambem reports/events_by_category.png")
+    parser.add_argument(
+        "--reports-dir", default=str(DEFAULT_REPORTS_DIR), help="Diretorio de saida dos graficos"
+    )
+    parser.add_argument(
+        "--no-charts", action="store_true", help="Apenas imprime o relatorio tabular sem gerar PNG"
+    )
+    parser.add_argument(
+        "--by-category", action="store_true", help="Gera tambem reports/events_by_category.png"
+    )
     return parser.parse_args()
 
 
@@ -195,7 +203,9 @@ def main() -> None:
         print_analytics_report(conn)
         if not args.no_charts:
             print("\n[Graficos gerados]")
-            for path in generate_charts(conn, Path(args.reports_dir), include_category=args.by_category):
+            for path in generate_charts(
+                conn, Path(args.reports_dir), include_category=args.by_category
+            ):
                 print(f"  {path}")
 
 

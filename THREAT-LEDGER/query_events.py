@@ -123,19 +123,33 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--db", default=str(DEFAULT_DB), help="Caminho para cyber.db")
     parser.add_argument("--source", default="", help="Filtra por origem (ex.: semgrep, trivy, zap)")
-    parser.add_argument("--severity", default="", help="Filtra por severidade (ex.: CRITICAL, HIGH, MEDIUM, LOW)")
-    parser.add_argument("--category", default="", help="Filtra por categoria (ex.: sast, dast, vuln, misconfig, headers)")
+    parser.add_argument(
+        "--severity", default="", help="Filtra por severidade (ex.: CRITICAL, HIGH, MEDIUM, LOW)"
+    )
+    parser.add_argument(
+        "--category",
+        default="",
+        help="Filtra por categoria (ex.: sast, dast, vuln, misconfig, headers)",
+    )
     parser.add_argument("--keyword", default="", help="Busca substring em title ou details")
-    parser.add_argument("--limit", type=int, default=20, help="Limite de linhas exibidas (0 = sem limite)")
+    parser.add_argument(
+        "--limit", type=int, default=20, help="Limite de linhas exibidas (0 = sem limite)"
+    )
     parser.add_argument(
         "--format",
         choices=["text", "csv", "json"],
         default="text",
         help="Formato da saida: text, csv ou json (padrao: text)",
     )
-    parser.add_argument("--output", default="", help="Arquivo de destino (se omitido, imprime no terminal)")
-    parser.add_argument("--summary", action="store_true", help="Exibe resumo agrupado por severidade e origem")
-    parser.add_argument("--show-details", action="store_true", help="Exibe o campo details no formato text")
+    parser.add_argument(
+        "--output", default="", help="Arquivo de destino (se omitido, imprime no terminal)"
+    )
+    parser.add_argument(
+        "--summary", action="store_true", help="Exibe resumo agrupado por severidade e origem"
+    )
+    parser.add_argument(
+        "--show-details", action="store_true", help="Exibe o campo details no formato text"
+    )
     return parser.parse_args()
 
 

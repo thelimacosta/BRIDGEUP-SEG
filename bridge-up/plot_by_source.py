@@ -1,5 +1,6 @@
-﻿import sqlite3
+import sqlite3
 from pathlib import Path
+
 import matplotlib.pyplot as plt
 
 BASE_DIR = Path(__file__).resolve().parent.parent

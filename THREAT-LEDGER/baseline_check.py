@@ -1,4 +1,4 @@
-﻿import argparse
+import argparse
 import hashlib
 import json
 import sqlite3
@@ -38,7 +38,16 @@ def load_events():
         table, cols = detect_table_and_cols(conn)
         rows = conn.execute(f'SELECT * FROM "{table}"').fetchall()
         # Usa colunas de identificação (ignora id/timestamp)
-        preferred = ["source", "category", "severity", "title", "type", "tool", "message", "description"]
+        preferred = [
+            "source",
+            "category",
+            "severity",
+            "title",
+            "type",
+            "tool",
+            "message",
+            "description",
+        ]
         key_cols = [c for c in preferred if c in cols]
         if not key_cols:
             key_cols = [c for c in cols if c.lower() not in {"id", "created_at", "timestamp", "ts"}]
@@ -49,8 +58,12 @@ def load_events():
 
 def main():
     parser = argparse.ArgumentParser(description="Gerenciador de Baseline do THREAT-LEDGER")
-    parser.add_argument("--write", action="store_true", help="Salva os eventos atuais como baseline")
-    parser.add_argument("--baseline", type=Path, default=DEFAULT_BASELINE, help="Caminho do arquivo baseline.json")
+    parser.add_argument(
+        "--write", action="store_true", help="Salva os eventos atuais como baseline"
+    )
+    parser.add_argument(
+        "--baseline", type=Path, default=DEFAULT_BASELINE, help="Caminho do arquivo baseline.json"
+    )
     args = parser.parse_args()
 
     table, key_cols, events = load_events()
@@ -62,7 +75,9 @@ def main():
             for c in key_cols:
                 entry[c] = ev.get(c)
             entries.append(entry)
-        args.baseline.write_text(json.dumps(entries, indent=2, ensure_ascii=False), encoding="utf-8")
+        args.baseline.write_text(
+            json.dumps(entries, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
         print(f"Tabela: {table} | Colunas chave: {key_cols}")
         print(f"Baseline gravado com {len(entries)} evento(s) em: {args.baseline}")
         return
@@ -76,7 +91,9 @@ def main():
 
     new_events = [ev for ev in events if make_fingerprint(ev, key_cols) not in known]
 
-    print(f"Tabela: {table} | Total no banco: {len(events)} | No baseline: {len(known)} | Novos: {len(new_events)}")
+    print(
+        f"Tabela: {table} | Total no banco: {len(events)} | No baseline: {len(known)} | Novos: {len(new_events)}"
+    )
     if not new_events:
         print("OK: nenhum achado novo em relação ao baseline.")
         return

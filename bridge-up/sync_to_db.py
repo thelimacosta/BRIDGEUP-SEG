@@ -1,4 +1,4 @@
-﻿import json
+import json
 import sqlite3
 from pathlib import Path
 
@@ -18,14 +18,16 @@ def sync_events():
             line = line.strip()
             if line:
                 item = json.loads(line)
-                rows.append((
-                    str(item.get("timestamp", "")).strip(),
-                    str(item.get("source", "")).strip().lower(),
-                    str(item.get("category", "")).strip().lower(),
-                    str(item.get("severity", "")).strip().upper(),
-                    str(item.get("title", "")).strip(),
-                    str(item.get("details", "")).strip(),
-                ))
+                rows.append(
+                    (
+                        str(item.get("timestamp", "")).strip(),
+                        str(item.get("source", "")).strip().lower(),
+                        str(item.get("category", "")).strip().lower(),
+                        str(item.get("severity", "")).strip().upper(),
+                        str(item.get("title", "")).strip(),
+                        str(item.get("details", "")).strip(),
+                    )
+                )
 
     DB_FILE.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_FILE)
@@ -46,10 +48,13 @@ def sync_events():
         ON secops_events (timestamp, source, category, severity, title)
     """)
     before_count = cur.execute("SELECT COUNT(*) FROM secops_events").fetchone()[0]
-    cur.executemany("""
+    cur.executemany(
+        """
         INSERT OR IGNORE INTO secops_events (timestamp, source, category, severity, title, details)
         VALUES (?, ?, ?, ?, ?, ?)
-    """, rows)
+    """,
+        rows,
+    )
     conn.commit()
     after_count = cur.execute("SELECT COUNT(*) FROM secops_events").fetchone()[0]
     conn.close()

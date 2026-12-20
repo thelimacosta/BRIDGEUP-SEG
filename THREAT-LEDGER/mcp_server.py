@@ -103,11 +103,19 @@ def handle_request(req):
         return {
             "jsonrpc": "2.0",
             "id": req_id,
-            "result": {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, indent=2)}]},
+            "result": {
+                "content": [
+                    {"type": "text", "text": json.dumps(data, ensure_ascii=False, indent=2)}
+                ]
+            },
         }
     if req_id is None:
         return None
-    return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Método não suportado: {method}"}}
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": -32601, "message": f"Método não suportado: {method}"},
+    }
 
 
 def main():

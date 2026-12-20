@@ -1,5 +1,6 @@
-﻿import sqlite3
+import sqlite3
 from pathlib import Path
+
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch
 
@@ -43,9 +44,12 @@ SOURCES_PT = {
     "SIM": "sim",
 }
 
+
 def draw_card(fig, x, y, w, h, title):
     card = FancyBboxPatch(
-        (x, y), w, h,
+        (x, y),
+        w,
+        h,
         boxstyle="round,pad=0.012,rounding_size=0.018",
         transform=fig.transFigure,
         facecolor=CARD,
@@ -55,14 +59,22 @@ def draw_card(fig, x, y, w, h, title):
     )
     fig.patches.append(card)
     fig.text(
-        x + 0.02, y + h - 0.028, title,
-        color=TEXT, fontsize=11, fontweight="bold",
-        family="monospace", va="top", zorder=2,
+        x + 0.02,
+        y + h - 0.028,
+        title,
+        color=TEXT,
+        fontsize=11,
+        fontweight="bold",
+        family="monospace",
+        va="top",
+        zorder=2,
     )
+
 
 def get_column_names(conn, table):
     rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
     return {r[1] for r in rows}
+
 
 def main():
     conn = sqlite3.connect(DB_FILE)
@@ -112,7 +124,9 @@ def main():
     fig = plt.figure(figsize=(9, 9), dpi=120, facecolor=BG)
 
     hdr = FancyBboxPatch(
-        (0.04, 0.875), 0.92, 0.085,
+        (0.04, 0.875),
+        0.92,
+        0.085,
         boxstyle="round,pad=0.01,rounding_size=0.018",
         transform=fig.transFigure,
         facecolor=CARD,
@@ -120,10 +134,36 @@ def main():
         linewidth=1.2,
     )
     fig.patches.append(hdr)
-    fig.text(0.065, 0.928, "BRIDGEUP-SEG // THREAT-LEDGER", color=TEXT, fontsize=16, fontweight="bold", family="monospace")
-    fig.text(0.065, 0.892, f"TOTAL DE EVENTOS: {total}  •  CRÍTICOS / ALTOS: {crit_high}", color=MUTED, fontsize=10, family="monospace")
-    fig.text(0.935, 0.918, "STATUS: OK", color=ACCENT_BLUE, fontsize=10, fontweight="bold", family="monospace", ha="right",
-             bbox=dict(boxstyle="round,pad=0.35", facecolor="#0d1117", edgecolor=ACCENT_BLUE, linewidth=1.0))
+    fig.text(
+        0.065,
+        0.928,
+        "BRIDGEUP-SEG // THREAT-LEDGER",
+        color=TEXT,
+        fontsize=16,
+        fontweight="bold",
+        family="monospace",
+    )
+    fig.text(
+        0.065,
+        0.892,
+        f"TOTAL DE EVENTOS: {total}  •  CRÍTICOS / ALTOS: {crit_high}",
+        color=MUTED,
+        fontsize=10,
+        family="monospace",
+    )
+    fig.text(
+        0.935,
+        0.918,
+        "STATUS: OK",
+        color=ACCENT_BLUE,
+        fontsize=10,
+        fontweight="bold",
+        family="monospace",
+        ha="right",
+        bbox=dict(
+            boxstyle="round,pad=0.35", facecolor="#0d1117", edgecolor=ACCENT_BLUE, linewidth=1.0
+        ),
+    )
 
     draw_card(fig, 0.04, 0.475, 0.44, 0.365, f"SEVERIDADE (TOTAL: {total})")
     draw_card(fig, 0.52, 0.475, 0.44, 0.365, "ORIGEM / SCANNER")
@@ -147,8 +187,15 @@ def main():
     for bar in bars1:
         w = bar.get_width()
         pct = (w / total) * 100
-        ax1.text(w + max(sev_counts) * 0.04, bar.get_y() + bar.get_height() / 2,
-                 f"{int(w)} ({pct:.0f}%)", va="center", color=TEXT, fontsize=9, fontweight="bold")
+        ax1.text(
+            w + max(sev_counts) * 0.04,
+            bar.get_y() + bar.get_height() / 2,
+            f"{int(w)} ({pct:.0f}%)",
+            va="center",
+            color=TEXT,
+            fontsize=9,
+            fontweight="bold",
+        )
 
     src_labels = [SOURCES_PT.get(s, s.lower()) for s, _ in src_rows]
     src_counts = [c for _, c in src_rows]
@@ -161,11 +208,29 @@ def main():
         startangle=90,
         wedgeprops=dict(width=0.38, edgecolor=CARD, linewidth=2),
     )
-    ax2.text(0, 0, str(total), ha="center", va="center", color=TEXT, fontsize=18, fontweight="bold", family="monospace")
-    legend_labels = [f"{lbl}: {cnt} ({cnt/total*100:.0f}%)" for lbl, cnt in zip(src_labels, src_counts)]
+    ax2.text(
+        0,
+        0,
+        str(total),
+        ha="center",
+        va="center",
+        color=TEXT,
+        fontsize=18,
+        fontweight="bold",
+        family="monospace",
+    )
+    legend_labels = [
+        f"{lbl}: {cnt} ({cnt / total * 100:.0f}%)" for lbl, cnt in zip(src_labels, src_counts)
+    ]
     ax2.legend(
-        wedges, legend_labels, loc="lower center", bbox_to_anchor=(0.5, -0.22),
-        ncol=2, frameon=False, fontsize=8.5, labelcolor=TEXT,
+        wedges,
+        legend_labels,
+        loc="lower center",
+        bbox_to_anchor=(0.5, -0.22),
+        ncol=2,
+        frameon=False,
+        fontsize=8.5,
+        labelcolor=TEXT,
     )
 
     ax3 = fig.add_axes([0.145, 0.125, 0.305, 0.245], facecolor=CARD)
@@ -182,8 +247,15 @@ def main():
         for bar in bars3:
             w = bar.get_width()
             pct = (w / total) * 100
-            ax3.text(w + max(cat_counts) * 0.04, bar.get_y() + bar.get_height() / 2,
-                     f"{int(w)} ({pct:.0f}%)", va="center", color=TEXT, fontsize=9, fontweight="bold")
+            ax3.text(
+                w + max(cat_counts) * 0.04,
+                bar.get_y() + bar.get_height() / 2,
+                f"{int(w)} ({pct:.0f}%)",
+                va="center",
+                color=TEXT,
+                fontsize=9,
+                fontweight="bold",
+            )
     else:
         ax3.axis("off")
         ax3.text(0.5, 0.5, "Sem coluna category", ha="center", va="center", color=MUTED, fontsize=9)
@@ -196,25 +268,41 @@ def main():
             if len(short_msg) > 40:
                 short_msg = short_msg[:37] + "..."
             fig.text(
-                0.54, y_pos, sev,
-                color=BG, fontsize=7.5, fontweight="bold", family="monospace",
+                0.54,
+                y_pos,
+                sev,
+                color=BG,
+                fontsize=7.5,
+                fontweight="bold",
+                family="monospace",
                 bbox=dict(boxstyle="round,pad=0.22", facecolor=color, edgecolor="none"),
             )
-            fig.text(0.635, y_pos, f"#{rid} ({src}/{cat})", color=MUTED, fontsize=8, family="monospace")
+            fig.text(
+                0.635, y_pos, f"#{rid} ({src}/{cat})", color=MUTED, fontsize=8, family="monospace"
+            )
             fig.text(0.54, y_pos - 0.023, short_msg, color=TEXT, fontsize=8.2, family="monospace")
             y_pos -= 0.056
     else:
-        fig.text(0.54, 0.25, "Nenhum achado CRITICAL/HIGH", color=MUTED, fontsize=9, family="monospace")
+        fig.text(
+            0.54, 0.25, "Nenhum achado CRITICAL/HIGH", color=MUTED, fontsize=9, family="monospace"
+        )
 
     fig.text(
-        0.5, 0.032, "SECOPS-LAB  •  BRIDGE-UP  •  THREAT-LEDGER  //  OPEN-SOURCE SECURITY HUB",
-        ha="center", va="center", color=MUTED, fontsize=8.5, family="monospace",
+        0.5,
+        0.032,
+        "SECOPS-LAB  •  BRIDGE-UP  •  THREAT-LEDGER  //  OPEN-SOURCE SECURITY HUB",
+        ha="center",
+        va="center",
+        color=MUTED,
+        fontsize=8.5,
+        family="monospace",
     )
 
     OUT_IMG.parent.mkdir(parents=True, exist_ok=True)
     plt.savefig(OUT_IMG, facecolor=BG, dpi=120)
     plt.close()
     print(f"Dashboard 2x2 salvo em: {OUT_IMG}")
+
 
 if __name__ == "__main__":
     main()

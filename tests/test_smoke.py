@@ -1,4 +1,4 @@
-﻿import json
+import json
 import sqlite3
 import subprocess
 import sys
@@ -22,12 +22,14 @@ def test_mcp_server_get_summary():
     mcp_script = ROOT / "THREAT-LEDGER" / "mcp_server.py"
     assert mcp_script.exists(), "mcp_server.py não encontrado"
 
-    payload = json.dumps({
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": {"name": "get_summary", "arguments": {}},
-    })
+    payload = json.dumps(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "get_summary", "arguments": {}},
+        }
+    )
     proc = subprocess.run(
         [sys.executable, str(mcp_script)],
         input=payload + "\n",

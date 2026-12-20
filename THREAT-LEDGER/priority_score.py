@@ -1,4 +1,4 @@
-﻿import json
+import json
 import sqlite3
 from pathlib import Path
 
@@ -19,8 +19,20 @@ SOURCE_SCORE = {
 }
 
 HIGH_RISK_KEYWORDS = (
-    "exec", "rce", "command", "sql", "sqli", "xss", "ssrf",
-    "jwt", "auth", "token", "secret", "password", "key", "priv",
+    "exec",
+    "rce",
+    "command",
+    "sql",
+    "sqli",
+    "xss",
+    "ssrf",
+    "jwt",
+    "auth",
+    "token",
+    "secret",
+    "password",
+    "key",
+    "priv",
 )
 
 
@@ -76,14 +88,19 @@ def main():
     scored = []
     for r in rows:
         score, band = compute_priority(r)
-        scored.append({
-            "id": r.get("id"),
-            "band": band,
-            "score": score,
-            "severity": r.get("severity"),
-            "source": r.get("source"),
-            "title": r.get("title") or r.get("message") or r.get("description") or "(sem título)",
-        })
+        scored.append(
+            {
+                "id": r.get("id"),
+                "band": band,
+                "score": score,
+                "severity": r.get("severity"),
+                "source": r.get("source"),
+                "title": r.get("title")
+                or r.get("message")
+                or r.get("description")
+                or "(sem título)",
+            }
+        )
 
     scored.sort(key=lambda x: x["score"], reverse=True)
 
@@ -91,9 +108,13 @@ def main():
     for item in scored:
         counts[item["band"]] += 1
 
-    print(f"Total analisado: {len(scored)} | P1: {counts['P1']} | P2: {counts['P2']} | P3: {counts['P3']} | P4: {counts['P4']}\n")
+    print(
+        f"Total analisado: {len(scored)} | P1: {counts['P1']} | P2: {counts['P2']} | P3: {counts['P3']} | P4: {counts['P4']}\n"
+    )
     for item in scored:
-        print(f"[{item['band']} | score={item['score']:>2}] [#{item['id']}] [{item['severity']}] ({item['source']}) {item['title']}")
+        print(
+            f"[{item['band']} | score={item['score']:>2}] [#{item['id']}] [{item['severity']}] ({item['source']}) {item['title']}"
+        )
 
     out_path = Path("THREAT-LEDGER/priority_report.json")
     out_path.write_text(json.dumps(scored, indent=2, ensure_ascii=False), encoding="utf-8")

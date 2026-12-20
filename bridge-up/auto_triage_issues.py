@@ -1,4 +1,4 @@
-﻿import argparse
+import argparse
 import sqlite3
 import subprocess
 from pathlib import Path
@@ -66,8 +66,14 @@ def build_issue_markdown(rid, sev, src, cat, msg):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Gera rascunhos de Issues a partir do THREAT-LEDGER.")
-    parser.add_argument("--create", action="store_true", help="Publica as issues no GitHub via gh CLI (requer login).")
+    parser = argparse.ArgumentParser(
+        description="Gera rascunhos de Issues a partir do THREAT-LEDGER."
+    )
+    parser.add_argument(
+        "--create",
+        action="store_true",
+        help="Publica as issues no GitHub via gh CLI (requer login).",
+    )
     parser.add_argument("--limit", type=int, default=5, help="Quantidade máxima de achados.")
     args = parser.parse_args()
 
