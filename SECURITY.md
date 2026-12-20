@@ -1,13 +1,15 @@
 ﻿# Política de Segurança
 
-## Reportando Vulnerabilidades
-Se você encontrou uma falha de segurança real neste repositório ou na imagem `bridge_up_api`, **não abra uma Issue pública** com detalhes de exploração.
+A segurança do **BRIDGEUP-SEG** é levada a sério — inclusive porque este é um laboratório de DevSecOps.
 
-Em vez disso:
-1. Utilize a aba **Security → Report a vulnerability** do repositório no GitHub (Security Advisories privados).
-2. Inclua passos claros para reprodução, impacto estimado e, se possível, sugestão de correção.
+## Como reportar uma vulnerabilidade
+Se você encontrar uma falha real no código, nos workflows ou em algum segredo exposto:
+1. **Não** abra uma issue pública com detalhes exploráveis.
+2. Utilize a aba **Security → Advisories → Report a vulnerability** deste repositório (ou entre em contato diretamente com `@thelimacosta`).
+3. Descreva o impacto, os passos para reproduzir e, se possível, uma sugestão de correção.
 
-## Governança (Human-in-the-Loop)
-- Nenhum Pull Request é mergeado automaticamente na branch `main`.
-- Toda revisão assistida por IA (Gemini) e toda varredura automática (Semgrep, Trivy, OWASP ZAP) servem como apoio à triagem; a aprovação final é sempre humana (`@thelimacosta`).
-- Segredos e chaves de API nunca devem ser commitados no código — utilize **GitHub Secrets** (como `GEMINI_API_KEY`).
+## Governança do repositório
+- Todo merge na `main` exige revisão humana (*Human-in-the-Loop*).
+- O baseline de regressão só é atualizado manualmente (`--write`).
+- Segredos são gerenciados exclusivamente via **GitHub Secrets**.
+- Os workflows executam SAST (Semgrep), Container Scan (Trivy), DAST (OWASP ZAP), Secret Scanning (Gitleaks) e geração de SBOM.

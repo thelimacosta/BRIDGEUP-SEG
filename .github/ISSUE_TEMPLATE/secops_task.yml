@@ -1,0 +1,25 @@
+﻿name: Tarefa / Melhoria SecOps
+description: Sugerir uma correção, melhoria de pipeline ou tarefa good first issue
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto
+      description: Qual problema ou oportunidade você identificou?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solução proposta
+      description: Como você sugere resolver (indique o arquivo se souber)?
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Detalhes
+      options:
+        - label: Boa para iniciantes (`good first issue`)
+        - label: Envolve GitHub Actions / Docker
