@@ -15,8 +15,6 @@ def get_columns(conn):
 def fetch_high_critical(limit=10):
     conn = sqlite3.connect(DB_FILE)
     cols = get_columns(conn)
-    id_col = "id" if "id" in cols else "rowid"
-    cat_expr = "COALESCE(category, 'geral')" if "category" in cols else "'geral'"
     msg_col = next((c for c in ("title", "message", "description", "summary") if c in cols), None)
 
     if not msg_col:

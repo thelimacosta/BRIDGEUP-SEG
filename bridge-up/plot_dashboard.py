@@ -104,8 +104,6 @@ def main():
     id_col = "id" if "id" in cols else None
     top_rows = []
     if msg_col:
-        id_expr = id_col if id_col else "rowid"
-        cat_expr = f"COALESCE({cat_col}, '-')" if cat_col else "'-'"
         all_cols = [r[1] for r in conn.execute("PRAGMA table_info(secops_events)").fetchall()]
         raw_top = conn.execute(
             "SELECT rowid, * FROM secops_events WHERE UPPER(severity) IN ('CRITICAL', 'HIGH')"
