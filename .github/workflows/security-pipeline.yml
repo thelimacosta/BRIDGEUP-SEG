@@ -11,15 +11,18 @@ on:
         required: false
         default: 'CRITICAL,HIGH'
         type: string
+permissions:
+  contents: read
+
 jobs:
   sast-scan:
     name: AnÃ¡lise EstÃ¡tica de CÃ³digo (SAST)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout do CÃ³digo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Executar Semgrep (SAST)
-        uses: semgrep/semgrep-action@v1
+        uses: semgrep/semgrep-action@713efdd345f3035192eaa63f56867b88e63e4e5d # v1
         with:
           config: p/default
 
@@ -29,11 +32,11 @@ jobs:
     needs: sast-scan
     steps:
       - name: Checkout do CÃ³digo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build da Imagem Docker
         run: docker build -t bridge_up_api:latest ./app
       - name: Executar Varredura com Trivy
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: 'bridge_up_api:latest'
           exit-code: '1'
@@ -45,7 +48,7 @@ jobs:
     needs: sast-scan
     steps:
       - name: Checkout do CÃ³digo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build da Imagem Docker
         run: docker build -t bridge_up_api:test ./app
       - name: Subir o Container
@@ -57,7 +60,7 @@ jobs:
             sleep 3
           done
       - name: Executar ZAP Baseline Scan
-        uses: zaproxy/action-baseline@v0.12.0
+        uses: zaproxy/action-baseline@66042c8e7e24680119199a017e5b0e8603bf4dae # v0.12.0
         continue-on-error: true   # bug conhecido no upload interno da action (artefato zap_scan); nosso prÃ³prio upload abaixo cobre os relatÃ³rios
         with:
           target: 'http://localhost:5000'
@@ -66,7 +69,7 @@ jobs:
           cmd_options: '-a'
       - name: Publicar relatÃ³rio do ZAP
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: zap-report
           path: |
@@ -87,15 +90,15 @@ jobs:
       packages: write
     steps:
       - name: Checkout do CÃ³digo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Login no GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build e Push da Imagem
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: ./app
           push: true
