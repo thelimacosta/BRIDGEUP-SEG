@@ -8,31 +8,34 @@ DB_FILE = BASE_DIR / "THREAT-LEDGER" / "data" / "cyber.db"
 OUT_DIR = BASE_DIR / "reports" / "issue_drafts"
 
 
-def get_columns(conn, table):
-    return {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+def get_columns(conn):
+    return {r[1] for r in conn.execute("PRAGMA table_info(secops_events)").fetchall()}
 
 
 def fetch_high_critical(limit=10):
     conn = sqlite3.connect(DB_FILE)
-    cols = get_columns(conn, "secops_events")
-    id_col = "id" if "id" in cols else "rowid"
-    cat_expr = "COALESCE(category, 'geral')" if "category" in cols else "'geral'"
+    cols = get_columns(conn)
     msg_col = next((c for c in ("title", "message", "description", "summary") if c in cols), None)
 
     if not msg_col:
         conn.close()
         return []
 
-    rows = conn.execute(
-        f"""
-        SELECT {id_col}, UPPER(severity), LOWER(source), LOWER({cat_expr}), {msg_col}
-        FROM secops_events
-        WHERE UPPER(severity) IN ('CRITICAL', 'HIGH')
-        ORDER BY CASE UPPER(severity) WHEN 'CRITICAL' THEN 1 ELSE 2 END, {id_col} DESC
-        LIMIT ?
-        """,
-        (limit,),
+    conn.row_factory = sqlite3.Row
+    raw_rows = conn.execute(
+        "SELECT rowid AS _rowid, * FROM secops_events WHERE UPPER(severity) IN ('CRITICAL', 'HIGH')"
     ).fetchall()
+    parsed = []
+    for r in raw_rows:
+        d = dict(r)
+        rid = d.get("id", d.get("_rowid", 0))
+        sev = str(d.get("severity", "")).upper()
+        src = str(d.get("source", "")).lower()
+        cat = str(d.get("category") or "geral").lower()
+        msg = d.get(msg_col, "")
+        parsed.append((0 if sev == "CRITICAL" else 1, rid, (rid, sev, src, cat, msg)))
+    parsed.sort(key=lambda x: (x[0], -int(x[1]) if str(x[1]).isdigit() else 0))
+    rows = [item[2] for item in parsed[:limit]]
     conn.close()
     return rows
 
