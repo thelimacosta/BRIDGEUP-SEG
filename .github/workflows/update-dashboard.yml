@@ -29,8 +29,8 @@ jobs:
 
       - name: Instalar dependências
         run: |
-          if [ -f "THREAT-LEDGER/requirements.txt" ]; then
-            pip install -r THREAT-LEDGER/requirements.txt
+          if [ -f "THREAT-LEDGER/requirements.lock" ]; then
+            pip install --no-cache-dir --require-hashes -r THREAT-LEDGER/requirements.lock
           fi
 
       - name: Gerar novo dashboard
