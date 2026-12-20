@@ -9,18 +9,21 @@ on:
       - '**.yaml'
       - 'THREAT-LEDGER/data/**'
   schedule:
-    - cron: '0 9 * * 1' # Toda segunda-feira às 09:00 UTC
+    - cron: '0 9 * * 1'
   workflow_dispatch:
   issue_comment:
     types: [created]
+  pull_request:
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
   issues: write
+  pull-requests: write
 
 jobs:
   auto-create-issues:
-    if: github.event_name != 'issue_comment'
+    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout do repositório
@@ -39,20 +42,17 @@ jobs:
             echo "Script ou cyber.db não encontrado."
           fi
 
-      - name: Publicar Issues no GitHub (sem duplicar)
+      - name: Publicar Issues no GitHub (com labels automáticas via Gemini)
         uses: actions/github-script@v7
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         with:
           script: |
             const fs = require('fs');
             const path = require('path');
             const draftsDir = 'reports/issue_drafts';
+            if (!fs.existsSync(draftsDir)) return;
 
-            if (!fs.existsSync(draftsDir)) {
-              console.log('Nenhum rascunho gerado.');
-              return;
-            }
-
-            // Busca issues abertas para não duplicar
             const { data: openIssues } = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -61,22 +61,40 @@ jobs:
             });
             const existingTitles = new Set(openIssues.map(i => i.title.trim()));
 
+            async function classifyLabels(title, body) {
+              const fallback = ['security'];
+              if (!process.env.GEMINI_API_KEY) return fallback;
+              const prompt = [
+                'Retorne APENAS um array JSON de strings com 2 a 4 labels em inglês/minúsculo para classificar esta issue de SecOps.',
+                'Opções recomendadas: security, critical, high, medium, docker, python, github-actions, good first issue, needs-triage.',
+                `Título: ${title}`,
+                `Corpo: ${body.slice(0, 1200)}`
+              ].join('\n');
+              try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+                const json = await res.json();
+                const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                const match = text.match(/\[[\s\S]*\]/);
+                if (match) return JSON.parse(match[0]).slice(0, 4);
+              } catch (e) {
+                console.log('Fallback labels:', e.message);
+              }
+              return fallback;
+            }
+
             const files = fs.readdirSync(draftsDir).filter(f => f.endsWith('.md'));
             for (const file of files) {
               const content = fs.readFileSync(path.join(draftsDir, file), 'utf8');
               const lines = content.split('\n');
               const title = (lines[0] || file).replace(/^#\s*/, '').trim();
               const body = lines.slice(1).join('\n').trim();
+              if (existingTitles.has(title)) continue;
 
-              if (existingTitles.has(title)) {
-                console.log(`Pulando duplicada: ${title}`);
-                continue;
-              }
-
-              const labels = ['security'];
-              if (file.includes('critical')) labels.push('critical');
-              if (file.includes('high')) labels.push('high', 'good first issue');
-
+              const labels = await classifyLabels(title, body);
               await github.rest.issues.create({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
@@ -84,37 +102,138 @@ jobs:
                 body,
                 labels
               });
-              console.log(`Issue criada: ${title}`);
+              console.log(`Issue criada: ${title} | Labels: ${labels.join(', ')}`);
             }
 
-  respond-and-mention:
-    if: github.event_name == 'issue_comment' && github.event.comment.user.type != 'Bot'
+  ai-pr-review-and-scan:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Responder comentário e marcar mantenedor
+      - name: Checkout do PR
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validação pós-scanner (checar sintaxe Python/YAML)
+        id: scan
+        run: |
+          echo "status=OK" >> "$GITHUB_OUTPUT"
+          if command -v python3 >/dev/null 2>&1; then
+            find . -name "*.py" -not -path "./.git/*" -exec python3 -m py_compile {} + 2>scan_err.txt || echo "status=WARN" >> "$GITHUB_OUTPUT"
+          fi
+          cat scan_err.txt 2>/dev/null || true
+
+      - name: Revisar PR com Gemini e comentar (sem merge automático)
         uses: actions/github-script@v7
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SCAN_STATUS: ${{ steps.scan.outputs.status }}
         with:
           script: |
-            const comment = context.payload.comment;
-            const issue = context.payload.issue;
-            const author = comment.user.login;
+            const pr = context.payload.pull_request;
+            const { data: files } = await github.rest.pulls.listFiles({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number
+            });
+            const diffSummary = files.map(f => `### ${f.filename} (${f.status})\n${(f.patch || '').slice(0, 1200)}`).join('\n\n').slice(0, 6000);
 
-            if (author === 'thelimacosta') {
-              return;
+            let reviewText = 'Não foi possível gerar a análise automática (verifique se `GEMINI_API_KEY` está configurada).';
+            if (process.env.GEMINI_API_KEY) {
+              const prompt = [
+                'Você é o revisor técnico do repositório BRIDGEUP-SEG (SecOps, Python, Docker, GitHub Actions).',
+                'Analise o PR abaixo e responda de forma direta em português com:',
+                '1. **O que está bom**',
+                '2. **O que precisa ajustar ou validar**',
+                '3. **Avaliação de segurança (riscos óbvios ou regressões)**',
+                `Status da validação rápida de sintaxe: ${process.env.SCAN_STATUS}`,
+                `Título do PR: ${pr.title}`,
+                `Descrição: ${pr.body || '(vazia)'}`,
+                `Diff resumido:\n${diffSummary}`
+              ].join('\n\n');
+
+              try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+                const json = await res.json();
+                reviewText = json?.candidates?.[0]?.content?.parts?.[0]?.text || reviewText;
+              } catch (e) {
+                reviewText = `Erro ao consultar Gemini: ${e.message}`;
+              }
             }
 
             const body = [
-              `Olá @${author}! Obrigado por interagir no **BRIDGEUP-SEG**.`,
+              `## Revisão Automática BRIDGEUP-SEG`,
+              `**Status da validação rápida:** \`${process.env.SCAN_STATUS}\``,
               ``,
-              `Recebi sua mensagem:`,
-              `> ${comment.body.slice(0, 220)}`,
+              reviewText,
               ``,
-              `Marcando **@thelimacosta** para acompanhar e dar o aval final antes de qualquer merge.`
+              `---`,
+              `> Chamando **@thelimacosta** para a validação final antes de qualquer merge (merge automático desativado).`
             ].join('\n');
 
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              issue_number: issue.number,
+              issue_number: pr.number,
               body
+            });
+
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr.number,
+              labels: ['needs-review']
+            });
+
+  respond-and-mention:
+    if: github.event_name == 'issue_comment' && github.event.comment.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Responder comentário com Gemini e marcar mantenedor
+        uses: actions/github-script@v7
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        with:
+          script: |
+            const comment = context.payload.comment;
+            const issue = context.payload.issue;
+            const author = comment.user.login;
+            if (author === 'thelimacosta') return;
+
+            let reply = `Olá @${author}! Recebi sua mensagem e já chamei **@thelimacosta** para dar uma olhada.`;
+            if (process.env.GEMINI_API_KEY) {
+              const prompt = [
+                'Você é o assistente técnico do repositório BRIDGEUP-SEG (SecOps).',
+                'Responda ao comentário de forma curta, útil e técnica em português.',
+                'Se a pessoa tiver dúvida ou trava, indique o próximo passo prático.',
+                `Issue/PR: #${issue.number} - ${issue.title}`,
+                `Contexto resumido: ${(issue.body || '').slice(0, 800)}`,
+                `Comentário de @${author}: ${comment.body}`
+              ].join('\n\n');
+
+              try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+                const json = await res.json();
+                const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (text) {
+                  reply = `${text}\n\n---\nMarcando **@thelimacosta** para acompanhar e dar o aval final.`;
+                }
+              } catch (e) {
+                console.log('Fallback comment:', e.message);
+              }
+            }
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issue.number,
+              body: reply
             });
