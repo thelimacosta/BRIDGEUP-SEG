@@ -19,6 +19,8 @@ ENV PYTHONPATH=/usr/local/lib/python3.12/site-packages
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
+USER nonroot
+
 EXPOSE 5000
 
 CMD ["app.py"]
