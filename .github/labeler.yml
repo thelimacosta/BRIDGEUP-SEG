@@ -1,0 +1,35 @@
+﻿ci/secops:
+  - changed-files:
+      - any-glob-to-any-file: '.github/workflows/**/*'
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '**/requirements*.txt'
+          - 'pyproject.toml'
+          - '.github/dependabot.yml'
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '*.md'
+          - 'docs/**/*'
+
+tests:
+  - changed-files:
+      - any-glob-to-any-file: 'tests/**/*'
+
+threat-ledger:
+  - changed-files:
+      - any-glob-to-any-file: 'THREAT-LEDGER/**/*'
+
+governance:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/CODEOWNERS'
+          - '.github/ISSUE_TEMPLATE/**/*'
+          - '.github/PULL_REQUEST_TEMPLATE.md'
+          - 'LICENSE'
+          - 'SECURITY.md'
+          - 'CONTRIBUTING.md'
+          - 'CODE_OF_CONDUCT.md'
