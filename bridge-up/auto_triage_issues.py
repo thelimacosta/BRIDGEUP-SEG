@@ -24,7 +24,7 @@ def fetch_high_critical(limit=0):
 
     conn.row_factory = sqlite3.Row
     raw_rows = conn.execute(
-        "SELECT rowid AS _rowid, * FROM secops_events WHERE UPPER(severity) IN ('CRITICAL', 'HIGH')"
+        "SELECT rowid AS _rowid, * FROM secops_events WHERE UPPER(severity) IN ('CRITICAL', 'HIGH', 'MEDIUM')"
     ).fetchall()
     parsed = []
     for r in raw_rows:

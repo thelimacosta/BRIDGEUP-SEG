@@ -244,7 +244,7 @@ jobs:
                 `<untrusted_input>`,
                 `Título do PR: ${pr.title}`,
                 `Descrição: ${(pr.body || '(vazia)').slice(0, 1500)}`,
-                `Relatório Trivy (CRITICAL/HIGH):\n${trivySummary}`,
+                `Relatório Trivy (CRITICAL/HIGH/MEDIUM):\n${trivySummary}`,
                 `Diff resumido:\n${diffSummary}`,
                 `</untrusted_input>`
               ].join('\n\n');
