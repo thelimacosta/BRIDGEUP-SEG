@@ -9,7 +9,7 @@ on:
       - '**.yaml'
       - 'THREAT-LEDGER/data/**'
   schedule:
-    - cron: '0 9 * * 1'
+    - cron: '0 */6 * * *'
   workflow_dispatch:
   issue_comment: # zizmor: ignore[dangerous-triggers] (guarded by author_association)
     types: [created]
@@ -40,7 +40,7 @@ jobs:
       - name: Gerar rascunhos de Issues do THREAT-LEDGER
         run: |
           if [ -f "bridge-up/auto_triage_issues.py" ] && [ -f "THREAT-LEDGER/data/cyber.db" ]; then
-            python bridge-up/auto_triage_issues.py --limit 5
+            python bridge-up/auto_triage_issues.py --limit 0
           else
             echo "Script ou cyber.db não encontrado."
           fi
@@ -64,7 +64,7 @@ jobs:
             const { data: openIssues } = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              state: 'all',
+              state: 'open',
               per_page: 100
             });
             const existingTitles = new Set(openIssues.map(i => i.title.trim()));
@@ -126,6 +126,33 @@ jobs:
                 labels
               });
               console.log(`Issue criada: ${title} | Labels: ${labels.join(', ')}`);
+            }
+
+            const desiredTitles = new Set(
+              files.map(file => {
+                const content = fs.readFileSync(path.join(draftsDir, file), 'utf8');
+                return (content.split('\n')[0] || file).replace(/^#\s*/, '').trim();
+              })
+            );
+
+            for (const issue of openIssues) {
+              if (issue.pull_request) continue;
+              const isBotIssue = issue.body && issue.body.includes('**ID no THREAT-LEDGER:**');
+              if (isBotIssue && !desiredTitles.has(issue.title.trim())) {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  body: 'Fechando automaticamente: este achado não consta mais como ativo (`CRITICAL`/`HIGH`) no `THREAT-LEDGER/data/cyber.db`.'
+                });
+                await github.rest.issues.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  state: 'closed'
+                });
+                console.log(`Issue fechada (resolvida): #${issue.number} ${issue.title}`);
+              }
             }
 
   ai-pr-review-and-scan:
@@ -217,7 +244,7 @@ jobs:
                 `<untrusted_input>`,
                 `Título do PR: ${pr.title}`,
                 `Descrição: ${(pr.body || '(vazia)').slice(0, 1500)}`,
-                `Relatório Trivy (CRITICAL/HIGH):\n${trivySummary}`,
+                `Relatório Trivy (CRITICAL/HIGH/MEDIUM):\n${trivySummary}`,
                 `Diff resumido:\n${diffSummary}`,
                 `</untrusted_input>`
               ].join('\n\n');

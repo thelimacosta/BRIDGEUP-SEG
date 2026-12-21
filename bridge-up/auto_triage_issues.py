@@ -1,4 +1,5 @@
 import argparse
+import shutil
 import sqlite3
 import subprocess
 from pathlib import Path
@@ -12,7 +13,7 @@ def get_columns(conn):
     return {r[1] for r in conn.execute("PRAGMA table_info(secops_events)").fetchall()}
 
 
-def fetch_high_critical(limit=10):
+def fetch_high_critical(limit=0):
     conn = sqlite3.connect(DB_FILE)
     cols = get_columns(conn)
     msg_col = next((c for c in ("title", "message", "description", "summary") if c in cols), None)
@@ -23,7 +24,7 @@ def fetch_high_critical(limit=10):
 
     conn.row_factory = sqlite3.Row
     raw_rows = conn.execute(
-        "SELECT rowid AS _rowid, * FROM secops_events WHERE UPPER(severity) IN ('CRITICAL', 'HIGH')"
+        "SELECT rowid AS _rowid, * FROM secops_events WHERE UPPER(severity) IN ('CRITICAL', 'HIGH', 'MEDIUM')"
     ).fetchall()
     parsed = []
     for r in raw_rows:
@@ -35,7 +36,10 @@ def fetch_high_critical(limit=10):
         msg = d.get(msg_col, "")
         parsed.append((0 if sev == "CRITICAL" else 1, rid, (rid, sev, src, cat, msg)))
     parsed.sort(key=lambda x: (x[0], -int(x[1]) if str(x[1]).isdigit() else 0))
-    rows = [item[2] for item in parsed[:limit]]
+    if limit and limit > 0:
+        rows = [item[2] for item in parsed[:limit]]
+    else:
+        rows = [item[2] for item in parsed]
     conn.close()
     return rows
 
@@ -47,10 +51,10 @@ def build_issue_markdown(rid, sev, src, cat, msg):
 
     title = f"[{sev}] ({src}/{cat}) {str(msg)[:70]}"
     body = f"""## Contexto do Achado
-* **ID no THREAT-LEDGER:** `#{rid}`
-* **Severidade:** `{sev}`
-* **Origem / Scanner:** `{src}`
-* **Categoria:** `{cat}`
+- **ID no THREAT-LEDGER:** `#{rid}`
+- **Severidade:** `{sev}`
+- **Origem / Scanner:** `{src}`
+- **Categoria:** `{cat}`
 
 ## Descrição
 {msg}
@@ -77,15 +81,23 @@ def main():
         action="store_true",
         help="Publica as issues no GitHub via gh CLI (requer login).",
     )
-    parser.add_argument("--limit", type=int, default=5, help="Quantidade máxima de achados.")
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=0,
+        help="Quantidade máxima de achados (0 = sem limite).",
+    )
     args = parser.parse_args()
+
+    if OUT_DIR.exists():
+        shutil.rmtree(OUT_DIR)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     rows = fetch_high_critical(args.limit)
     if not rows:
         print("Nenhum achado CRITICAL/HIGH encontrado.")
         return
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
     for rid, sev, src, cat, msg in rows:
         title, body, labels = build_issue_markdown(rid, sev, src, cat, msg)
         draft_path = OUT_DIR / f"issue_{rid}_{sev.lower()}.md"
