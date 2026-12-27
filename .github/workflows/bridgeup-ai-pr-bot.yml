@@ -46,7 +46,7 @@ jobs:
           fi
 
       - name: Publicar Issues no GitHub (com labels automáticas via Gemini)
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         with:
@@ -197,7 +197,7 @@ jobs:
           sarif_file: 'trivy-results.sarif'
 
       - name: Revisar PR com Gemini + Trivy e comentar (sem merge automático)
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SCAN_STATUS: ${{ steps.scan.outputs.status }}
@@ -307,7 +307,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Responder comentário com Gemini e marcar mantenedor
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         with:
